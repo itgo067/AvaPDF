@@ -8,6 +8,7 @@
 
 - Release 流程：当同名 Release 已存在时，改用 `gh release edit` 拿 `CHANGELOG.md` 覆盖标题与描述，而不是直接跳过。之前修正过的发布说明永远进不了页面（0.3.2 页面就仍带着已删除的旧句子）。资产上传本来就带 `--clobber`，重跑不会留下重复文件。
 - `CHANGELOG.md` 各版本不再写「包含上一版本的全部功能」这类开头。那段文字会被原样拷到 GitHub Release，而页面上没有上一版本的锚点，链接是断的，信息也是冗余的。
+- 清理 `MainWindow` 代码后置里两个已搬到设置页的处理方法（`OnAboutClick`、`OnSaveProxyClick`），它们已无对应控件引用。
 
 ### 文档
 
