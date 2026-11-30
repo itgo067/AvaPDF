@@ -3,20 +3,19 @@ param(
     [ValidateSet('win-x64')]
     [string]$Runtime = 'win-x64',
     [switch]$RequireAot,
-    [switch]$SkipAotSmoke,
+    [switch]$SkipCliCheck,
     [switch]$DisableNativeDebugSymbols
 )
 
 $ErrorActionPreference = 'Stop'
 $root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $desktopProject = Join-Path $root 'src/AvaPDF.Desktop/AvaPDF.Desktop.csproj'
-$smokeProject = Join-Path $root 'tests/AvaPDF.AotSmoke/AvaPDF.AotSmoke.csproj'
 $publishRoot = Join-Path $root 'artifacts/publish'
 $metricsRoot = Join-Path $root 'artifacts/metrics'
 $measureScript = Join-Path $root 'eng/measure-desktop.ps1'
+$cliCheckScript = Join-Path $root 'eng/test-desktop-cli.ps1'
 $aotOutput = Join-Path $publishRoot "$Runtime-aot"
 $coreClrOutput = Join-Path $publishRoot "$Runtime-coreclr"
-$smokeOutput = Join-Path $publishRoot 'aot-smoke'
 
 function Publish-CoreClr {
     Write-Host '正在发布自包含 CoreCLR 版本…' -ForegroundColor Cyan
@@ -126,23 +125,22 @@ if ($null -eq $vcVars) {
 
 try {
     Write-Host '检测到 MSVC 工具链，优先验证并发布 Native AOT…' -ForegroundColor Cyan
-    if (-not $SkipAotSmoke) {
-        Write-Host '正在执行全部 PDF 操作的 AOT 冒烟测试…' -ForegroundColor Cyan
-        Invoke-AotPublish $smokeProject $smokeOutput $vcVars
-        $smokeExe = Join-Path $smokeOutput 'AvaPDF.AotSmoke.exe'
-        & $smokeExe
-        if ($LASTEXITCODE -ne 0) {
-            throw "AOT 冒烟测试失败，退出码：$LASTEXITCODE"
-        }
-    }
-    else {
-        Write-Host '日常构建跳过 AotSmoke；Release 仍执行完整 AOT 冒烟。' -ForegroundColor Yellow
-    }
 
     Write-Host '正在发布桌面程序…' -ForegroundColor Cyan
     Invoke-AotPublish $desktopProject $aotOutput $vcVars
     Write-Host "Native AOT 发布完成：$aotOutput" -ForegroundColor Green
     Invoke-ReleaseMetrics 'NativeAOT' $aotOutput
+
+    if (-not $SkipCliCheck) {
+        Write-Host '正在用刚发布的程序做 CLI 自检（工具入口 + 端到端操作）…' -ForegroundColor Cyan
+        & powershell -NoProfile -File $cliCheckScript -ExecutablePath (Join-Path $aotOutput 'AvaPDF.Desktop.exe')
+        if ($LASTEXITCODE -ne 0) {
+            throw "桌面程序 CLI 自检失败，退出码：$LASTEXITCODE"
+        }
+    }
+    else {
+        Write-Host '已跳过桌面程序 CLI 自检。' -ForegroundColor Yellow
+    }
 }
 catch {
     if ($RequireAot) {
