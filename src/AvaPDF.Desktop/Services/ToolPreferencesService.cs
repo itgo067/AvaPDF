@@ -31,8 +31,6 @@ public sealed class ToolPreferencesService : IToolPreferencesService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AvaPDF");
 
-    private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
-
     private readonly string _path;
     private readonly List<PdfOperationKind> _favorites = [];
     private readonly List<PdfOperationKind> _recent = [];
@@ -86,7 +84,10 @@ public sealed class ToolPreferencesService : IToolPreferencesService
                 return;
             }
 
-            var document = JsonSerializer.Deserialize<PreferencesDocument>(File.ReadAllText(_path), SerializerOptions);
+            // 用源生成的序列化上下文：AOT 发布时反射序列化被禁用，走反射会直接抛异常。
+            var document = JsonSerializer.Deserialize(
+                File.ReadAllText(_path),
+                ToolPreferencesJsonContext.Default.PreferencesDocument);
             if (document is null)
             {
                 return;
@@ -109,7 +110,7 @@ public sealed class ToolPreferencesService : IToolPreferencesService
                 }
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or NotSupportedException)
         {
             _favorites.Clear();
             _recent.Clear();
@@ -129,11 +130,13 @@ public sealed class ToolPreferencesService : IToolPreferencesService
             var document = new PreferencesDocument(
                 _favorites.Select(kind => kind.ToString()).ToList(),
                 _recent.Select(kind => kind.ToString()).ToList());
-            File.WriteAllText(_path, JsonSerializer.Serialize(document, SerializerOptions));
+            File.WriteAllText(
+                _path,
+                JsonSerializer.Serialize(document, ToolPreferencesJsonContext.Default.PreferencesDocument));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
-            // 写不进去也不影响本次会话里的收藏与最近使用。
+            // 写不进去也不影响本次会话里的收藏与最近使用，更不能因为偏好文件让程序启动失败。
         }
     }
 
@@ -145,7 +148,15 @@ public sealed class ToolPreferencesService : IToolPreferencesService
             && Enum.IsDefined(kind);
     }
 
-    private sealed record PreferencesDocument(
+    internal sealed record PreferencesDocument(
         [property: JsonPropertyName("favorites")] List<string>? Favorites,
         [property: JsonPropertyName("recent")] List<string>? Recent);
 }
+
+/// <summary>
+/// 源生成的 JSON 上下文。Native AOT 下反射序列化被禁用（JsonSerializerIsReflectionEnabledByDefault=false），
+/// 用反射重载会抛 InvalidOperationException；这里显式绑定类型即可。
+/// </summary>
+[JsonSerializable(typeof(ToolPreferencesService.PreferencesDocument))]
+[JsonSourceGenerationOptions(WriteIndented = true)]
+internal sealed partial class ToolPreferencesJsonContext : JsonSerializerContext;
