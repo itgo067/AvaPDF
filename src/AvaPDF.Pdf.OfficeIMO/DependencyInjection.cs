@@ -21,6 +21,17 @@ public static class DependencyInjection
         services.AddSingleton<IPdfOperationHandler, EncryptPdfHandler>();
         services.AddSingleton<IPdfOperationHandler, UpdateMetadataPdfHandler>();
         services.AddSingleton<IPdfOperationHandler, DecryptPdfHandler>();
+        services.AddSingleton<IPdfOperationHandler, CompressPdfHandler>();
+        services.AddSingleton<IPdfOperationHandler, PdfToImageHandler>();
+        services.AddSingleton<IPdfOperationHandler, ExtractImagesHandler>();
+        services.AddSingleton<IPdfOperationHandler, CropPdfHandler>();
+        services.AddSingleton<IPdfOperationHandler, RedactPdfHandler>();
+        services.AddSingleton<IPdfOperationHandler, FillFormPdfHandler>();
+        services.AddSingleton<IPdfOperationHandler, EditBookmarksPdfHandler>();
+        services.AddSingleton<IPdfFormInspector, PdfFormInspector>();
+        services.AddSingleton<IPdfBookmarkInspector, PdfBookmarkInspector>();
+        services.AddSingleton<IPdfRotationInspector, PdfRotationInspector>();
+        services.AddSingleton<IPdfCompressionCoverageAnalyzer, PdfCompressionCoverageAnalyzer>();
         services.AddSingleton<PdfJobService>();
         return services;
     }

@@ -35,6 +35,16 @@ internal static class OfficePdf
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public static async Task SaveTextAsync(
+        string text,
+        IPdfOutputTarget output,
+        string fileName,
+        CancellationToken cancellationToken)
+    {
+        var bytes = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text);
+        await SaveBytesAsync(bytes, output, fileName, cancellationToken).ConfigureAwait(false);
+    }
+
     public static int GetPageCount(PdfDocument document, CancellationToken cancellationToken) =>
         document.Inspect(options: null, cancellationToken).PageCount;
 
@@ -48,6 +58,23 @@ internal static class OfficePdf
 
         var invalid = Path.GetInvalidFileNameChars();
         return string.Concat(stem.Select(character => invalid.Contains(character) ? '_' : character));
+    }
+
+    /// <summary>Makes a bookmark title safe to use as part of a file name.</summary>
+    public static string SafeFileName(string value, int maximumLength = 40)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(value
+            .Select(character => invalid.Contains(character) || char.IsControl(character) ? '_' : character)
+            .ToArray()).Trim();
+
+        cleaned = string.Join(' ', cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (cleaned.Length == 0)
+        {
+            return "section";
+        }
+
+        return cleaned.Length <= maximumLength ? cleaned : cleaned[..maximumLength].TrimEnd();
     }
 
     public static void RequirePdf(IPdfSource source)

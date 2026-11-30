@@ -22,5 +22,14 @@ public enum PdfOperationKind
     Watermark,
     Encrypt,
     UpdateMetadata,
-    Decrypt
+    Decrypt,
+    Compress,
+    PdfToImage,
+    ExtractImages,
+    Crop,
+    Redact,
+    FillForm,
+    EditBookmarks,
+    VerifySignatures,
+    SignPdf
 }

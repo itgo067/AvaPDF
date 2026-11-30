@@ -18,7 +18,10 @@ public enum PdfSplitMode
 {
     EveryPage,
     PageCount,
-    CustomRanges
+    CustomRanges,
+
+    /// <summary>One part per bookmark of <see cref="SplitPdfRequest.BookmarkLevel"/>.</summary>
+    Bookmarks
 }
 
 public sealed record SplitPdfRequest(
@@ -26,7 +29,8 @@ public sealed record SplitPdfRequest(
     PdfSplitMode Mode,
     int PagesPerPart,
     string? PageRanges,
-    IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.Split, Source, Output);
+    IPdfOutputTarget Output,
+    int BookmarkLevel = 1) : SinglePdfRequest(PdfOperationKind.Split, Source, Output);
 
 public sealed record ExtractPdfRequest(
     IPdfSource Source,
@@ -42,7 +46,24 @@ public sealed record RotatePdfRequest(
     IPdfSource Source,
     string? PageRanges,
     int Angle,
-    IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.Rotate, Source, Output);
+    PdfRotationMode Mode,
+    IPdfOutputTarget Output,
+    IReadOnlyList<PdfPageRotation>? PageRotations = null) : SinglePdfRequest(PdfOperationKind.Rotate, Source, Output);
+
+/// <param name="ClockwiseDegrees">Clockwise turn to apply to one page; 90, 180 or 270.</param>
+public sealed record PdfPageRotation(int PageNumber, int ClockwiseDegrees);
+
+public enum PdfRotationMode
+{
+    /// <summary>Apply <see cref="RotatePdfRequest.Angle"/> to every selected page.</summary>
+    Fixed,
+
+    /// <summary>Detect the text direction of each page and fix only the pages that are not upright.</summary>
+    Auto,
+
+    /// <summary>Apply the explicit per-page turns listed in <see cref="RotatePdfRequest.PageRotations"/>.</summary>
+    Selected
+}
 
 public sealed record ReorderPdfRequest(
     IPdfSource Source,
@@ -62,6 +83,24 @@ public sealed record OptimizePdfRequest(
     PdfOptimizationLevel Level,
     IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.Optimize, Source, Output);
 
+/// <summary>How a lossy compression run should shrink images.</summary>
+public enum PdfCompressionMode
+{
+    /// <summary>Re-render every page at the target DPI and rebuild an image-only PDF. Smallest result, loses the text layer.</summary>
+    RebuildPages,
+
+    /// <summary>Re-encode embedded images in place. Keeps text and vectors, but some images are refused.</summary>
+    ReplaceImages
+}
+
+public sealed record CompressPdfRequest(
+    IPdfSource Source,
+    PdfCompressionMode Mode,
+    int TargetDpi,
+    int JpegQuality,
+    bool PreferGrayscale,
+    IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.Compress, Source, Output);
+
 public sealed record ImagesToPdfRequest(
     IReadOnlyList<IPdfSource> Sources,
     IPdfOutputTarget Output) : PdfOperationRequest(PdfOperationKind.ImagesToPdf, Output);
@@ -70,6 +109,69 @@ public sealed record ExtractTextPdfRequest(
     IPdfSource Source,
     string? PageRanges,
     IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.ExtractText, Source, Output);
+
+/// <summary>Image formats offered when exporting pages; kept small on purpose.</summary>
+public enum PdfImageExportFormat
+{
+    Png,
+    Jpeg
+}
+
+public sealed record PdfToImageRequest(
+    IPdfSource Source,
+    string? PageRanges,
+    int Dpi,
+    PdfImageExportFormat Format,
+    IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.PdfToImage, Source, Output);
+
+public sealed record ExtractImagesRequest(
+    IPdfSource Source,
+    string? PageRanges,
+    IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.ExtractImages, Source, Output);
+
+public enum PdfCropMode
+{
+    /// <summary>Trim the given inset from each edge of the visible area.</summary>
+    Insets,
+
+    /// <summary>Restore the visible area to the full page.</summary>
+    Reset
+}
+
+public enum PdfCropUnit
+{
+    Millimeters,
+    Points
+}
+
+public sealed record CropPdfRequest(
+    IPdfSource Source,
+    string? PageRanges,
+    PdfCropMode Mode,
+    double Left,
+    double Bottom,
+    double Right,
+    double Top,
+    PdfCropUnit Unit,
+    IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.Crop, Source, Output);
+
+public enum PdfRedactionMode
+{
+    /// <summary>Plain text search.</summary>
+    Literal,
+
+    /// <summary>Regular expression search.</summary>
+    Regex
+}
+
+/// <param name="Patterns">One pattern per line; semicolons and commas also separate entries.</param>
+public sealed record RedactPdfRequest(
+    IPdfSource Source,
+    string? PageRanges,
+    string Patterns,
+    PdfRedactionMode Match,
+    bool MatchCase,
+    IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.Redact, Source, Output);
 
 /// <summary>Converts one source document. ResourceBaseDirectory is an optional host-approved resource root.</summary>
 public sealed record DocumentToPdfRequest(
@@ -84,6 +186,29 @@ public enum PdfWatermarkKind
     Image
 }
 
+/// <summary>Arrangement of a text watermark; engine independent so web hosts can reuse it.</summary>
+public enum PdfWatermarkLayout
+{
+    /// <summary>Single line centred on the page and rotated by the requested angle.</summary>
+    Diagonal,
+
+    /// <summary>Single horizontal line centred on the page.</summary>
+    Center,
+
+    /// <summary>Repeated across the whole page.</summary>
+    Tile
+}
+
+/// <summary>Preset watermark ink colours; opacity is applied separately.</summary>
+public enum PdfWatermarkColor
+{
+    Gray,
+    Red,
+    Blue,
+    Green,
+    Black
+}
+
 public sealed record WatermarkPdfRequest(
     IPdfSource Source,
     PdfWatermarkKind WatermarkKind,
@@ -95,6 +220,9 @@ public sealed record WatermarkPdfRequest(
     double FontSize,
     double? Width,
     double? Height,
+    PdfWatermarkLayout Layout,
+    PdfWatermarkColor Color,
+    bool BehindContent,
     IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.Watermark, Source, Output);
 
 public sealed record EncryptPdfRequest(
