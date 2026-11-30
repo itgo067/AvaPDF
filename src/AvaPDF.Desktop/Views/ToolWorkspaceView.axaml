@@ -141,6 +141,12 @@
               <TextBlock Text="拆分范围（每组生成一个文件）" Classes="caption" />
               <TextBox Text="{Binding PageRanges}" PlaceholderText="例如 1-2,3-4,7" />
             </StackPanel>
+            <StackPanel IsVisible="{Binding ShowSplitBookmarks}" Spacing="6">
+              <TextBlock Text="按第几级书签拆分" Classes="caption" />
+              <NumericUpDown Minimum="1" Maximum="9" Increment="1" Value="{Binding BookmarkLevel}" HorizontalAlignment="Left" MinWidth="180" />
+              <TextBlock Classes="caption" TextWrapping="Wrap"
+                         Text="每个书签生成一份，从它所在页到下一个同级书签之前；第一个书签之前的页会单独成为“前置页”。文件名带上书签标题。" />
+            </StackPanel>
           </StackPanel>
         </Border>
 
@@ -162,9 +168,355 @@
 
         <Border Classes="card" Padding="20" IsVisible="{Binding ShowRotation}">
           <StackPanel Spacing="10">
-            <TextBlock Text="03  旋转角度" Classes="section" />
-            <ComboBox ItemsSource="{Binding RotationAngles}" SelectedItem="{Binding RotationAngle}" HorizontalAlignment="Left" MinWidth="180" />
-            <TextBlock Text="页面按顺时针方向旋转。" Classes="caption" />
+            <TextBlock Text="03  旋转方式" Classes="section" />
+            <ComboBox ItemsSource="{Binding RotationModes}" SelectedItem="{Binding SelectedRotationMode}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RotationModeOption">
+                  <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <StackPanel Spacing="5" IsVisible="{Binding ShowRotationAngle}">
+              <TextBlock Text="旋转角度" Classes="caption" />
+              <ComboBox ItemsSource="{Binding RotationAngles}" SelectedItem="{Binding RotationAngle}" HorizontalAlignment="Left" MinWidth="180" />
+              <TextBlock Text="页面按顺时针方向旋转。" Classes="caption" />
+            </StackPanel>
+            <StackPanel Spacing="8" IsVisible="{Binding ShowRotationAuto}">
+              <Grid ColumnDefinitions="Auto,*">
+                <Button Content="检测方向" Classes="secondary" Command="{Binding DetectRotationCommand}" />
+                <TextBlock Grid.Column="1" Text="{Binding RotationInspectionSummary}" Classes="caption"
+                           VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" />
+              </Grid>
+              <Border Background="{DynamicResource ControlBackground}" CornerRadius="11" Padding="8,6" IsVisible="{Binding HasRotationPages}">
+                <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+                  <ItemsControl ItemsSource="{Binding RotationPages}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RotationPageItem">
+                        <Grid ColumnDefinitions="76,*,150" Margin="2,4" VerticalAlignment="Center">
+                          <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PageLabel}" FontSize="12.5" Foreground="{DynamicResource PrimaryText}" />
+                            <TextBlock Text="{Binding EvidenceText}" Classes="caption" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="4,0,8,0">
+                            <TextBlock Text="{Binding VerdictText}" FontSize="12.5" Foreground="{DynamicResource PrimaryText}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Reason}" Classes="caption" TextWrapping="Wrap" />
+                          </StackPanel>
+                          <ComboBox Grid.Column="2" ItemsSource="{Binding Actions}" SelectedItem="{Binding SelectedAction}" MinHeight="32" VerticalAlignment="Center">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="vm:RotationActionOption">
+                                <TextBlock Text="{Binding Label}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasRotationPages}">
+                <Button Content="全部采用建议" Classes="secondary" Command="{Binding UseSuggestedRotationsCommand}" />
+                <Button Content="全部保持原样" Classes="secondary" Command="{Binding ClearRotationSelectionCommand}" />
+              </StackPanel>
+              <TextBlock Classes="caption" TextWrapping="Wrap"
+                         Text="文字层能判断具体角度；扫描件没有文字层，墨迹只能判断“疑似侧躺”，左右方向请逐页确认后再应用。" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowSignatureOptions}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="02  签名验证" Classes="section" />
+            <Grid ColumnDefinitions="Auto,*">
+              <Button Content="读取签名" Classes="secondary" Command="{Binding LoadSignaturesCommand}" />
+              <TextBlock Grid.Column="1" Text="{Binding SignatureSummary}" Classes="caption"
+                         VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" />
+            </Grid>
+            <Border Background="{DynamicResource ControlBackground}" CornerRadius="11" Padding="8,6" IsVisible="{Binding HasSignatureRows}">
+              <ItemsControl ItemsSource="{Binding SignatureRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SignatureRowItem">
+                    <Grid ColumnDefinitions="*,Auto" Margin="2,6">
+                      <StackPanel Spacing="2">
+                        <TextBlock FontSize="12.5" Foreground="{DynamicResource PrimaryText}" TextWrapping="Wrap">
+                          <Run Text="{Binding FieldName}" /><Run Text="  " /><Run Text="{Binding VerdictText}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding SignerName}" Classes="caption" />
+                        <TextBlock Text="{Binding DetailText}" Classes="caption" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding TimeText}" Classes="caption" Margin="10,0,0,0" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <TextBlock Classes="caption" TextWrapping="Wrap"
+                       Text="只验证签名值、摘要与证书链；不联网检查吊销状态，也不验可信时间戳。自签名证书会显示“证书链不受信任”，这是正常的。" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowSignOptions}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="02  证书与签名" Classes="section" />
+            <TextBlock Text="证书文件（.pfx / .p12，必须包含私钥）" Classes="caption" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox Text="{Binding PfxPath}" PlaceholderText="选择证书文件" IsReadOnly="True" />
+              <Button Grid.Column="1" Content="选择证书…" Classes="secondary" Margin="10,0,0,0" Command="{Binding BrowseCertificateCommand}" />
+            </Grid>
+            <TextBlock Text="证书密码（没有密码则留空）" Classes="caption" />
+            <TextBox Text="{Binding PfxPassword}" PasswordChar="●" PlaceholderText="证书密码" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="签名理由（可选）" Classes="caption" />
+                <TextBox Text="{Binding SignReason}" PlaceholderText="例如：合同审批" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="签署地点（可选）" Classes="caption" />
+                <TextBox Text="{Binding SignLocation}" PlaceholderText="例如：上海" />
+              </StackPanel>
+            </Grid>
+            <CheckBox Content="添加可见签字框（否则为不可见签名）" IsChecked="{Binding ShowVisibleSignatureBox}" />
+            <StackPanel Spacing="10" IsVisible="{Binding ShowVisibleSignatureBox}">
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                <StackPanel Spacing="5">
+                  <TextBlock Text="位置" Classes="caption" />
+                  <ComboBox ItemsSource="{Binding SignatureCorners}" SelectedItem="{Binding SelectedSignatureCorner}" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SignatureCornerOption">
+                        <TextBlock Text="{Binding Label}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="5">
+                  <TextBlock Text="页码" Classes="caption" />
+                  <NumericUpDown Minimum="1" Maximum="9999" Increment="1" Value="{Binding SignaturePage}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="5">
+                  <TextBlock Text="宽 × 高（毫米）" Classes="caption" />
+                  <Grid ColumnDefinitions="*,Auto,*">
+                    <NumericUpDown Minimum="10" Maximum="300" Increment="5" Value="{Binding SignatureWidthMillimeters}" />
+                    <TextBlock Grid.Column="1" Text="×" VerticalAlignment="Center" Margin="6,0" Classes="caption" />
+                    <NumericUpDown Grid.Column="2" Minimum="5" Maximum="300" Increment="5" Value="{Binding SignatureHeightMillimeters}" />
+                  </Grid>
+                </StackPanel>
+              </Grid>
+              <StackPanel Spacing="5">
+                <TextBlock Text="框内文字（留空则用证书名称）" Classes="caption" />
+                <TextBox Text="{Binding SignatureText}" PlaceholderText="例如：张三" />
+              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Text="{Binding SealImagePath}" PlaceholderText="可选：印章图片（PNG / JPG）" IsReadOnly="True" />
+                <Button Grid.Column="1" Content="选择印章…" Classes="secondary" Margin="10,0,0,0" Command="{Binding BrowseSealImageCommand}" />
+              </Grid>
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap"
+                       Text="签名会写入证书信息与时间；签完再修改文件会使签名失效。证书过期或不含私钥会直接拒绝签名。" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowFormOptions}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="02  表单填写" Classes="section" />
+            <Grid ColumnDefinitions="Auto,*">
+              <Button Content="读取表单字段" Classes="secondary" Command="{Binding LoadFormCommand}" />
+              <TextBlock Grid.Column="1" Text="{Binding FormSummary}" Classes="caption"
+                         VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" />
+            </Grid>
+            <Border Background="{DynamicResource ControlBackground}" CornerRadius="11" Padding="8,6" IsVisible="{Binding HasFormFields}">
+              <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding FormFields}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FormFieldItem">
+                      <Grid ColumnDefinitions="150,*,170" Margin="2,5" VerticalAlignment="Center">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" FontSize="12.5" Foreground="{DynamicResource PrimaryText}" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding TypeLabel}" Classes="caption" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Hint}" Classes="caption" VerticalAlignment="Center" Margin="4,0,8,0" TextTrimming="CharacterEllipsis" />
+                        <ComboBox Grid.Column="2" ItemsSource="{Binding Options}" SelectedItem="{Binding Value}"
+                                  IsVisible="{Binding IsChoice}" MinHeight="32" HorizontalAlignment="Stretch" />
+                        <CheckBox Grid.Column="2" IsChecked="{Binding IsChecked}"
+                                  IsVisible="{Binding IsCheckBox}" HorizontalAlignment="Center" />
+                        <TextBox Grid.Column="2" Text="{Binding Value}" MinHeight="32"
+                                 IsVisible="{Binding IsChoice, Converter={x:Static BoolConverters.Not}}"
+                                 IsReadOnly="{Binding IsCheckBox}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+            <CheckBox Content="扁平化（把填写结果烙进页面，表单不再可编辑）" IsChecked="{Binding FlattenForm}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap"
+                       Text="勾选字段填是/否均可；选项字段请从列表选择。签名域无法在本地填写，会被跳过。" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowBookmarkOptions}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="02  书签编辑" Classes="section" />
+            <Grid ColumnDefinitions="Auto,*">
+              <Button Content="读取书签" Classes="secondary" Command="{Binding LoadBookmarksCommand}" />
+              <TextBlock Grid.Column="1" Text="{Binding BookmarkSummary}" Classes="caption"
+                         VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" />
+            </Grid>
+            <Border Background="{DynamicResource ControlBackground}" CornerRadius="11" Padding="8,6" IsVisible="{Binding HasBookmarks}">
+              <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding BookmarkRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BookmarkRowItem">
+                      <Grid ColumnDefinitions="70,*,80,70,Auto" Margin="2,5" VerticalAlignment="Center">
+                        <NumericUpDown Minimum="1" Maximum="9" Increment="1" Value="{Binding Level}" MinHeight="32" />
+                        <TextBox Grid.Column="1" Text="{Binding Title}" MinHeight="32" Margin="8,0" />
+                        <NumericUpDown Grid.Column="2" Minimum="1" Maximum="9999" Increment="1" Value="{Binding PageNumber}" MinHeight="32" />
+                        <TextBlock Grid.Column="3" Text="页" Classes="caption" VerticalAlignment="Center" Margin="6,0" />
+                        <Button Grid.Column="4" Content="×" Classes="secondary" Padding="10,5"
+                                Command="{Binding $parent[ItemsControl].DataContext.RemoveBookmarkRowCommand}" CommandParameter="{Binding}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="添加书签" Classes="secondary" Command="{Binding AddBookmarkRowCommand}" />
+              <Button Content="从正文标题重建" Classes="secondary" Command="{Binding RebuildBookmarksFromHeadingsCommand}" />
+              <Button Content="全部删除" Classes="secondary" Command="{Binding DeleteAllBookmarksCommand}" />
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap"
+                       Text="第一条必须是第 1 级；级别比上一条小则上提一层，比上一条大则成为其子项。重建依赖正文里的标题样式。" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowCropOptions}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="02  裁剪设置" Classes="section" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="方式" Classes="caption" />
+                <ComboBox ItemsSource="{Binding CropModes}" SelectedItem="{Binding SelectedCropMode}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PdfCropModeOption">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5" IsVisible="{Binding ShowCropInsets}">
+                <TextBlock Text="单位" Classes="caption" />
+                <ComboBox ItemsSource="{Binding CropUnits}" SelectedItem="{Binding SelectedCropUnit}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PdfCropUnitOption">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10" IsVisible="{Binding ShowCropInsets}">
+              <StackPanel Spacing="5">
+                <TextBlock Text="左" Classes="caption" />
+                <NumericUpDown Minimum="0" Maximum="5000" Increment="1" Value="{Binding CropLeft}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="下" Classes="caption" />
+                <NumericUpDown Minimum="0" Maximum="5000" Increment="1" Value="{Binding CropBottom}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="5">
+                <TextBlock Text="右" Classes="caption" />
+                <NumericUpDown Minimum="0" Maximum="5000" Increment="1" Value="{Binding CropRight}" />
+              </StackPanel>
+              <StackPanel Grid.Column="3" Spacing="5">
+                <TextBlock Text="上" Classes="caption" />
+                <NumericUpDown Minimum="0" Maximum="5000" Increment="1" Value="{Binding CropTop}" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="caption" TextWrapping="Wrap"
+                       Text="裁剪只改变可见区域，页面内容仍保留在文件里，可用「恢复完整页面」找回。要真正删除内容请用「涂黑脱敏」或「压缩 PDF」。" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowRedactOptions}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="02  脱敏设置" Classes="section" />
+            <TextBlock Text="要涂黑的内容（每行一个，也可用分号或逗号分隔）" Classes="caption" />
+            <TextBox Text="{Binding RedactPatterns}" AcceptsReturn="True" Height="96" TextWrapping="Wrap"
+                     PlaceholderText="例如：身份证号 / 手机号正则 1[3-9]\\d{9}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="匹配方式" Classes="caption" />
+                <ComboBox ItemsSource="{Binding RedactionModes}" SelectedItem="{Binding SelectedRedactionMode}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PdfRedactionModeOption">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <CheckBox Grid.Column="1" Content="区分大小写" IsChecked="{Binding RedactMatchCase}" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+            </Grid>
+            <TextBlock Classes="caption" TextWrapping="Wrap"
+                       Text="涂黑会重建页面内容并删除文本（不只画黑框），命中所在的整行都会被涂掉，避免残留半个字；写出前自动复核是否有残留，未通过会在结果里提示。" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowImageExportOptions}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="02  导出设置" Classes="section" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="图片格式" Classes="caption" />
+                <ComboBox ItemsSource="{Binding ImageExportFormats}" SelectedItem="{Binding SelectedImageExportFormat}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ImageExportFormatOption">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="分辨率（DPI）" Classes="caption" />
+                <NumericUpDown Minimum="36" Maximum="600" Increment="10" Value="{Binding ImageExportDpi}" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="每页导出一张图片，文件名带页码。印刷取 300 DPI，屏幕阅读 150 DPI 就够。" Classes="caption" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowCompressionOptions}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="02  压缩方式" Classes="section" />
+            <ComboBox ItemsSource="{Binding CompressionModes}" SelectedItem="{Binding SelectedCompressionMode}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:CompressionModeOption">
+                  <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="{Binding CompressionModeHint}" Classes="caption" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="预设" Classes="caption" />
+                <ComboBox ItemsSource="{Binding CompressionPresets}" SelectedItem="{Binding SelectedCompressionPreset}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CompressionPresetOption">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="目标分辨率（DPI）" Classes="caption" />
+                <NumericUpDown Minimum="36" Maximum="600" Increment="10" Value="{Binding CompressionDpi}" />
+              </StackPanel>
+            </Grid>
+            <StackPanel Spacing="5">
+              <TextBlock Text="JPEG 质量（20–95）" Classes="caption" />
+              <NumericUpDown Minimum="20" Maximum="95" Increment="5" Value="{Binding CompressionQuality}" />
+            </StackPanel>
+            <CheckBox Content="灰色页面保持灰度编码（体积更小）" IsChecked="{Binding CompressionGrayscale}" />
+            <TextBlock Text="压缩会对图片做有损重采样；结果若未变小，将保留原始内容。同名输出不会覆盖已有文件。" Classes="caption" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
 
@@ -197,20 +549,50 @@
               <TextBox Text="{Binding WatermarkImagePath}" PlaceholderText="选择 PNG、JPG 等水印图片" IsReadOnly="True" />
               <Button Grid.Column="1" Content="选择图片…" Classes="secondary" Margin="10,0,0,0" Command="{Binding BrowseWatermarkImageCommand}" />
             </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding ShowWatermarkLayout}">
+              <StackPanel Spacing="5">
+                <TextBlock Text="布局" Classes="caption" />
+                <ComboBox ItemsSource="{Binding WatermarkLayouts}" SelectedItem="{Binding SelectedWatermarkLayout}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WatermarkLayoutOption">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="颜色" Classes="caption" />
+                <ComboBox ItemsSource="{Binding WatermarkColors}" SelectedItem="{Binding SelectedWatermarkColor}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WatermarkColorOption">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Width="14" Height="14" CornerRadius="4" Background="{Binding Swatch}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+            </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding ShowWatermarkText}">
               <StackPanel Spacing="5">
                 <TextBlock Text="文字大小（点）" Classes="caption" />
                 <NumericUpDown Minimum="6" Maximum="256" Increment="1" Value="{Binding WatermarkFontSize}" />
               </StackPanel>
-              <StackPanel Grid.Column="1" Spacing="5">
+              <StackPanel Grid.Column="1" Spacing="5" IsVisible="{Binding ShowWatermarkRotation}">
                 <TextBlock Text="旋转角度" Classes="caption" />
                 <NumericUpDown Minimum="-180" Maximum="180" Increment="5" Value="{Binding WatermarkRotation}" />
               </StackPanel>
             </Grid>
+            <StackPanel Spacing="5" IsVisible="{Binding ShowWatermarkImage}">
+              <TextBlock Text="旋转角度" Classes="caption" />
+              <NumericUpDown Minimum="-180" Maximum="180" Increment="5" Value="{Binding WatermarkRotation}" />
+            </StackPanel>
             <StackPanel Spacing="5">
               <TextBlock Text="透明度（0.05–1.00）" Classes="caption" />
               <NumericUpDown Minimum="0.05" Maximum="1" Increment="0.05" Value="{Binding WatermarkOpacity}" />
             </StackPanel>
+            <CheckBox Content="水印置于正文内容下方" IsChecked="{Binding WatermarkBehindContent}" />
           </StackPanel>
         </Border>
 

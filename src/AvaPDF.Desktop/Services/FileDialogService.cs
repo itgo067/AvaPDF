@@ -9,6 +9,13 @@ public interface IFileDialogService
     Task<IReadOnlyList<string>> PickFilesAsync(PdfInputKind inputKind, CancellationToken cancellationToken = default);
 
     Task<string?> PickFolderAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Picks a single file with a custom filter (for example a .pfx certificate).</summary>
+    Task<string?> PickFileAsync(
+        string title,
+        string filterName,
+        string[] patterns,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class FileDialogService : IFileDialogService
@@ -38,6 +45,27 @@ public sealed class FileDialogService : IFileDialogService
             .Where(path => !string.IsNullOrWhiteSpace(path))
             .Cast<string>()
             .ToArray();
+    }
+
+    public async Task<string?> PickFileAsync(
+        string title,
+        string filterName,
+        string[] patterns,
+        CancellationToken cancellationToken = default)
+    {
+        if (TopLevel is null)
+        {
+            return null;
+        }
+
+        var files = await TopLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType(filterName) { Patterns = patterns }]
+        });
+        cancellationToken.ThrowIfCancellationRequested();
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
     public async Task<string?> PickFolderAsync(CancellationToken cancellationToken = default)

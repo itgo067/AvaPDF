@@ -11,36 +11,79 @@
         Background="{DynamicResource SemiColorBackground0}"
         Icon="/Assets/AppIcon.ico"
         Title="AvaPDF · 本地 PDF 工作台">
+  <Window.Styles>
+    <!-- 标题右侧的小胶囊：默认浅灰底，hover 才显主题色。 -->
+    <Style Selector="Button.pill">
+      <Setter Property="Background" Value="{DynamicResource SemiColorFill0}" />
+      <Setter Property="Foreground" Value="{DynamicResource SemiColorText2}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Button.pill:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SemiColorPrimaryLight}" />
+      <Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" />
+    </Style>
+    <Style Selector="Button.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SemiColorPrimaryLight}" />
+    </Style>
+    <Style Selector="Button.pill:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SemiColorPrimaryLight}" />
+    </Style>
+  </Window.Styles>
+
   <Grid ColumnDefinitions="278,*">
     <Border Grid.Column="0" Background="{DynamicResource SemiColorBackground1}" BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="0,0,1,0">
-      <Grid RowDefinitions="Auto,*,Auto" Margin="20">
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="4,4,0,26">
-          <Image Source="/Assets/AppIcon.png" Width="42" Height="42" />
-          <StackPanel VerticalAlignment="Center" Spacing="1">
-            <TextBlock Text="AVAPDF" FontSize="17" FontWeight="SemiBold" LetterSpacing="1.8" Foreground="{DynamicResource SemiColorText0}" />
-            <TextBlock Text="PDF WORKSPACE" FontSize="10" LetterSpacing="1.5" Foreground="{DynamicResource SemiColorText2}" />
+      <Grid RowDefinitions="Auto,*" Margin="20">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="4,4,4,26">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Image Source="/Assets/AppIcon.png" Width="42" Height="42" />
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+              <TextBlock Text="AVAPDF" FontSize="17" FontWeight="SemiBold" LetterSpacing="1.8" Foreground="{DynamicResource SemiColorText0}" />
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{DynamicResource SemiColorSuccess}"
+                         ToolTip.Tip="文件仅在此设备处理，不会上传；输出目录可自选，不覆盖原文件。" />
+                <TextBlock Text="PDF WORKSPACE" FontSize="10" LetterSpacing="1.5" Foreground="{DynamicResource SemiColorText2}" />
+              </StackPanel>
+            </StackPanel>
           </StackPanel>
-        </StackPanel>
-
-        <Grid Grid.Row="1" RowDefinitions="Auto,*">
-          <TextBlock Text="工具箱  /  20" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.2" Foreground="{DynamicResource SemiColorText2}" Margin="6,0,0,12" />
-          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <u:NavMenu x:Name="ToolNavMenu" ItemsSource="{Binding ToolCategories}" SelectedItem="{Binding SelectedNavigationNode}"
-                       ContainerPrepared="OnToolNavMenuContainerPrepared" Loaded="OnToolNavMenuLoaded"
-                       Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" />
-          </ScrollViewer>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
+            <Button Content="帮助" Classes="pill" Click="OnHelpClick" HorizontalAlignment="Right" />
+            <Button Content="设置" Classes="pill" Click="OnSettingsClick" HorizontalAlignment="Right" />
+          </StackPanel>
         </Grid>
 
-        <StackPanel Grid.Row="2" Margin="0,18,0,0" Spacing="12">
-          <Button Content="设置" Click="OnSettingsClick" Background="Transparent" BorderThickness="0"
-                  Foreground="{DynamicResource SemiColorText2}" HorizontalContentAlignment="Left" Padding="4" />
-          <Border Padding="13" CornerRadius="12" Background="{DynamicResource SemiColorSuccessLight}" BorderBrush="{DynamicResource SemiColorSuccess}" BorderThickness="1">
-            <StackPanel Spacing="5">
-              <TextBlock Text="●  本地运行" Foreground="{DynamicResource SemiColorSuccess}" FontSize="12" FontWeight="SemiBold" />
-              <TextBlock Text="文件仅在此设备处理，不会上传。" Foreground="{DynamicResource SemiColorText2}" FontSize="11" TextWrapping="Wrap" />
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="6,0,6,10">
+            <TextBlock Text="⌕" FontSize="15" Foreground="{DynamicResource SemiColorText2}" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding ToolSearchText}" PlaceholderText="搜索工具、功能或分类"
+                     Background="Transparent" BorderThickness="0" Padding="6,4" FontSize="12.5" />
+            <Button Grid.Column="2" Content="×" Padding="8,2" Background="Transparent" BorderThickness="0"
+                    Foreground="{DynamicResource SemiColorText2}" Command="{Binding ClearToolSearchCommand}"
+                    IsVisible="{Binding ToolSearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="6,0,6,10">
+            <TextBlock FontSize="11.5" Foreground="{DynamicResource SemiColorText2}" VerticalAlignment="Center"
+                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+              <Run Text="当前 · " /><Run Text="{Binding SelectedTool.Name}" />
+            </TextBlock>
+            <Button Grid.Column="1" Content="{Binding FavoriteGlyph}" FontSize="15" Padding="6,0"
+                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource SemiColorPrimary}"
+                    ToolTip.Tip="收藏 / 取消收藏当前工具" Command="{Binding ToggleCurrentToolFavoriteCommand}" />
+          </Grid>
+          <TextBlock Grid.Row="2" Text="{Binding ToolCountText}" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.2"
+                     Foreground="{DynamicResource SemiColorText2}" Margin="6,0,0,10" />
+          <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <u:NavMenu x:Name="ToolNavMenu" ItemsSource="{Binding ToolCategories}" SelectedItem="{Binding SelectedNavigationNode}"
+                         Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" />
+              <TextBlock Text="没有匹配的工具，换个关键词试试。" IsVisible="{Binding !HasToolResults}"
+                         FontSize="12" TextWrapping="Wrap" Margin="8,10,8,0" Foreground="{DynamicResource SemiColorText2}" />
             </StackPanel>
-          </Border>
-        </StackPanel>
+          </ScrollViewer>
+        </Grid>
       </Grid>
     </Border>
 
@@ -61,8 +104,9 @@
         </StackPanel>
       </Border>
       <Grid Grid.Row="1">
-        <views:ToolWorkspaceView DataContext="{Binding Workspace}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSettingsVisible, Converter={x:Static BoolConverters.Not}}" />
+        <views:ToolWorkspaceView DataContext="{Binding Workspace}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsWorkspaceVisible}" />
         <views:SettingsView IsVisible="{Binding IsSettingsVisible}" />
+        <views:HelpView DataContext="{Binding Help}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHelpVisible}" />
       </Grid>
     </Grid>
   </Grid>

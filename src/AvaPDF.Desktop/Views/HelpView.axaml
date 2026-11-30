@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:AvaPDF.Desktop.ViewModels"
+             x:Class="AvaPDF.Desktop.Views.HelpView"
+             x:DataType="vm:HelpViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="780" Margin="36,32,36,40" Spacing="24" HorizontalAlignment="Left">
+
+      <StackPanel Spacing="6">
+        <TextBlock Text="使用说明" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}" />
+        <TextBlock Text="每个工具做什么、用的时候要注意什么。左侧工具箱可直接搜索工具名或别名。"
+                   FontSize="13" Foreground="{DynamicResource SemiColorText2}" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <ItemsControl ItemsSource="{Binding Notes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:HelpNote">
+            <Border Padding="16,14" CornerRadius="12" Margin="0,0,0,10"
+                    Background="{DynamicResource SemiColorPrimaryLight}"
+                    BorderBrush="{DynamicResource SemiColorPrimary}" BorderThickness="1">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorPrimary}" />
+                <TextBlock Text="{Binding Body}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText1}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBox Grid.Column="0" Text="{Binding SearchText}" PlaceholderText="在说明里搜索，例如：签名、白边、密码"
+                 MinHeight="38" CornerRadius="9" Background="{DynamicResource SemiColorBackground0}"
+                 BorderBrush="{DynamicResource SemiColorBorder}" />
+        <Button Grid.Column="1" Content="清除" MinHeight="38" Padding="16,0"
+                Command="{Binding ClearSearchCommand}"
+                IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </Grid>
+
+      <TextBlock Text="{Binding ResultSummary}" FontSize="11.5" Foreground="{DynamicResource SemiColorText2}" Margin="2,-12,0,0" />
+
+      <TextBlock Text="没有匹配的说明，换个关键词试试。" FontSize="12.5" Foreground="{DynamicResource SemiColorText2}"
+                 IsVisible="{Binding !HasResults}" />
+
+      <ItemsControl ItemsSource="{Binding Groups}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:HelpGroup">
+            <StackPanel Spacing="10" Margin="0,0,0,22">
+              <TextBlock Text="{Binding Category}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}" />
+              <ItemsControl ItemsSource="{Binding Tools}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:HelpToolItem">
+                    <Border Padding="16,14" CornerRadius="12" Margin="0,0,0,8"
+                            Background="{DynamicResource SemiColorBackground1}"
+                            BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Width="30" Height="30" CornerRadius="9" VerticalAlignment="Top"
+                                Background="{Binding Soft}">
+                          <TextBlock Text="{Binding Glyph}" FontSize="13" FontWeight="SemiBold"
+                                     Foreground="{Binding Accent}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                          <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}" />
+                          <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText2}" />
+                          <TextBlock Text="{Binding Tip}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText1}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Padding="16,14" CornerRadius="12" Background="{DynamicResource SemiColorBackground1}"
+              BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1">
+        <StackPanel Spacing="5">
+          <TextBlock Text="文件与设置存放位置" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}" />
+          <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText2}"
+                     Text="默认输出目录：文档文件夹下的 AvaPDF；主题、代理、收藏与最近使用保存在 %LocalAppData%\AvaPDF（tool-preferences.json 等）。" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

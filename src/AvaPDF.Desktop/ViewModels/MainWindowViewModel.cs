@@ -18,6 +18,9 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IUpdateService? _updateService;
     private readonly IVelopackUpdateService? _velopackUpdateService;
     private readonly IProxySettingsService? _proxySettings;
+    private readonly IToolPreferencesService? _toolPreferences;
+    private readonly List<PdfOperationKind> _favorites = [];
+    private readonly List<PdfOperationKind> _recent = [];
 
     [ObservableProperty]
     private PdfToolDescriptor _selectedTool;
@@ -52,6 +55,18 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSettingsVisible;
 
+    [ObservableProperty]
+    private bool _isHelpVisible;
+
+    /// <summary>Settings and help take over the content area; the workspace hides while either is open.</summary>
+    public bool IsWorkspaceVisible => !IsSettingsVisible && !IsHelpVisible;
+
+    partial void OnIsSettingsVisibleChanged(bool value) => OnPropertyChanged(nameof(IsWorkspaceVisible));
+
+    partial void OnIsHelpVisibleChanged(bool value) => OnPropertyChanged(nameof(IsWorkspaceVisible));
+
+    public HelpViewModel Help { get; } = new();
+
     public MainWindowViewModel(
         PdfJobService jobs,
         IFileDialogService dialogs,
@@ -59,8 +74,14 @@ public partial class MainWindowViewModel : ObservableObject
         IThemeService themeService,
         IUpdateService? updateService = null,
         IVelopackUpdateService? velopackUpdateService = null,
-        IProxySettingsService? proxySettings = null)
+        IProxySettingsService? proxySettings = null,
+        IPdfRotationInspector? rotationInspector = null,
+        IPdfFormInspector? formInspector = null,
+        IPdfBookmarkInspector? bookmarkInspector = null,
+        IPdfSignatureInspector? signatureInspector = null,
+        IToolPreferencesService? toolPreferences = null)
     {
+        _toolPreferences = toolPreferences;
         _themeService = themeService;
         _shell = shell;
         _updateService = updateService;
@@ -86,28 +107,180 @@ public partial class MainWindowViewModel : ObservableObject
             new ThemeOption(AppThemeMode.Dark, "暗色模式", "☾")
         ];
         _selectedThemeOption = ThemeOptions.Single(option => option.Mode == themeService.CurrentMode);
-        Workspace = new ToolWorkspaceViewModel(jobs, dialogs, shell);
+        Workspace = new ToolWorkspaceViewModel(jobs, dialogs, shell, rotationInspector, formInspector, bookmarkInspector, signatureInspector);
         _selectedTool = Tools[0];
         Workspace.Configure(_selectedTool);
-        ToolCategories = Tools
-            .GroupBy(tool => tool.Category)
-            .Select(group => new NavMenuItem
-            {
-                Header = group.Key,
-                IsVerticalCollapsed = true,
-                ItemsSource = group.Select(tool => new NavMenuItem
-                {
-                    Header = tool.Name,
-                    Command = SelectToolCommand,
-                    CommandParameter = tool
-                }).ToArray()
-            })
-            .ToArray();
+        // 初始默认工具不算“最近使用”：只有用户真的选了工具（包括启动参数指定）才记录。
+        RefreshToolCategories();
     }
 
     public IReadOnlyList<PdfToolDescriptor> Tools { get; }
 
-    public IReadOnlyList<NavMenuItem> ToolCategories { get; }
+    /// <summary>Sidebar groups after the current search filter; rebuilt whenever the query changes.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<NavMenuItem> _toolCategories = [];
+
+    [ObservableProperty]
+    private string _toolSearchText = string.Empty;
+
+    [ObservableProperty]
+    private string _toolCountText = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasToolResults = true;
+
+    /// <summary>Number of tools currently listed in the sidebar.</summary>
+    public int VisibleToolCount { get; private set; }
+
+    public bool IsCurrentToolFavorite => IsFavorite(SelectedTool.Kind);
+
+    /// <summary>★ / ☆ for the “collect the current tool” button.</summary>
+    public string FavoriteGlyph => IsCurrentToolFavorite ? "★" : "☆";
+
+    [RelayCommand]
+    private void ToggleCurrentToolFavorite()
+    {
+        ToggleFavorite(SelectedTool.Kind);
+        RefreshToolCategories();
+        OnPropertyChanged(nameof(IsCurrentToolFavorite));
+        OnPropertyChanged(nameof(FavoriteGlyph));
+    }
+
+    private IReadOnlyList<PdfOperationKind> FavoriteKinds => _toolPreferences?.Favorites ?? _favorites;
+
+    private IReadOnlyList<PdfOperationKind> RecentKinds => _toolPreferences?.Recent ?? _recent;
+
+    private bool IsFavorite(PdfOperationKind kind) => FavoriteKinds.Contains(kind);
+
+    private void ToggleFavorite(PdfOperationKind kind)
+    {
+        if (_toolPreferences is not null)
+        {
+            _toolPreferences.ToggleFavorite(kind);
+            return;
+        }
+
+        if (!_favorites.Remove(kind))
+        {
+            _favorites.Add(kind);
+        }
+    }
+
+    private void RecordUse(PdfOperationKind kind)
+    {
+        if (_toolPreferences is not null)
+        {
+            _toolPreferences.RecordUse(kind);
+            return;
+        }
+
+        if (_recent.Count > 0 && _recent[0] == kind)
+        {
+            return;
+        }
+
+        _recent.Remove(kind);
+        _recent.Insert(0, kind);
+        if (_recent.Count > ToolPreferencesService.MaximumRecent)
+        {
+            _recent.RemoveRange(ToolPreferencesService.MaximumRecent, _recent.Count - ToolPreferencesService.MaximumRecent);
+        }
+    }
+
+    private void RefreshToolCategories()
+    {
+        var matches = PdfToolSearch.Find(ToolSearchText, Tools);
+        var searching = !string.IsNullOrWhiteSpace(ToolSearchText);
+        var visibleKinds = matches.Select(tool => tool.Kind).ToHashSet();
+        var groups = new List<NavMenuItem>();
+
+        // 收藏与最近使用固定在最上面，也跟随搜索过滤。
+        AddPinnedGroup(groups, "收藏", FavoriteKinds, visibleKinds);
+        AddPinnedGroup(groups, "最近使用", RecentKinds, visibleKinds);
+
+        foreach (var group in PdfToolSearch.Group(matches))
+        {
+            var expanded = searching
+                || group.Tools.Any(tool => tool.Kind == SelectedTool.Kind);
+            groups.Add(new NavMenuItem
+            {
+                Header = $"{group.Category}   {group.Tools.Count}",
+                Icon = ToolIcon.CreateCategoryDot(group.Category),
+                IsVerticalCollapsed = !expanded,
+                ItemsSource = group.Tools.Select(tool => new NavMenuItem
+                {
+                    Header = tool.Name,
+                    Icon = ToolIcon.Create(tool, group.Category),
+                    Command = SelectToolCommand,
+                    CommandParameter = tool
+                }).ToArray()
+            });
+        }
+
+        ToolCategories = groups;
+        VisibleToolCount = matches.Count;
+        ToolCountText = searching
+            ? $"搜索结果  /  {matches.Count}"
+            : $"工具箱  /  {matches.Count}";
+        HasToolResults = matches.Count > 0;
+
+        // 重建分组后旧节点已不在树上，把高亮重新指向当前工具，避免侧边栏“看不见选中项”。
+        var selection = groups
+            .SelectMany(group => group.ItemsSource?.Cast<NavMenuItem>() ?? [])
+            .FirstOrDefault(item => item.CommandParameter is PdfToolDescriptor tool && tool.Kind == SelectedTool.Kind);
+        if (selection is not null)
+        {
+            SelectedNavigationNode = selection;
+        }
+    }
+
+    private void AddPinnedGroup(
+        ICollection<NavMenuItem> groups,
+        string title,
+        IReadOnlyList<PdfOperationKind> kinds,
+        IReadOnlySet<PdfOperationKind> visibleKinds)
+    {
+        var tools = kinds
+            .Where(visibleKinds.Contains)
+            .Select(kind => Tools.FirstOrDefault(tool => tool.Kind == kind))
+            .Where(tool => tool is not null)
+            .Select(tool => tool!)
+            .ToArray();
+        if (tools.Length == 0)
+        {
+            return;
+        }
+
+        groups.Add(new NavMenuItem
+        {
+            Header = $"{title}   {tools.Length}",
+            Icon = ToolIcon.CreateCategoryDot(title),
+            IsVerticalCollapsed = false,
+            ItemsSource = tools.Select(tool => new NavMenuItem
+            {
+                Header = tool.Name,
+                Icon = ToolIcon.Create(tool, tool.Category),
+                Command = SelectToolCommand,
+                CommandParameter = tool
+            }).ToArray()
+        });
+    }
+
+    [RelayCommand]
+    private void ClearToolSearch() => ToolSearchText = string.Empty;
+
+    partial void OnToolSearchTextChanged(string value) => RefreshToolCategories();
+
+    partial void OnSelectedToolChanged(PdfToolDescriptor value)
+    {
+        CloseOverlays();
+        Workspace.Configure(value);
+        RecordUse(value.Kind);
+        OnPropertyChanged(nameof(IsCurrentToolFavorite));
+        OnPropertyChanged(nameof(FavoriteGlyph));
+        // 最近使用顺序、收藏高亮都随选中变化，需要重建一次；搜索词不变所以筛选不被清掉。
+        RefreshToolCategories();
+    }
 
     public IReadOnlyList<ThemeOption> ThemeOptions { get; }
 
@@ -272,15 +445,30 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SelectTool(PdfToolDescriptor tool) => SelectedTool = tool;
-
-    partial void OnSelectedToolChanged(PdfToolDescriptor value)
+    private void SelectTool(PdfToolDescriptor tool)
     {
-        IsSettingsVisible = false;
-        Workspace.Configure(value);
+        // 即使点的就是当前工具（不会再触发选中变更通知），也应该把帮助/设置关掉。
+        CloseOverlays();
+        SelectedTool = tool;
     }
 
-    public void ShowSettings() => IsSettingsVisible = true;
+    public void ShowSettings()
+    {
+        IsHelpVisible = false;
+        IsSettingsVisible = true;
+    }
+
+    public void ShowHelp()
+    {
+        IsSettingsVisible = false;
+        IsHelpVisible = true;
+    }
+
+    private void CloseOverlays()
+    {
+        IsSettingsVisible = false;
+        IsHelpVisible = false;
+    }
 
     partial void OnAvailableUpdateChanged(UpdateInfo? value)
     {
@@ -292,6 +480,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (value is NavMenuItem { CommandParameter: PdfToolDescriptor tool })
         {
+            CloseOverlays();
             SelectedTool = tool;
         }
     }

@@ -15,6 +15,10 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     private readonly PdfJobService _jobs;
     private readonly IFileDialogService _dialogs;
     private readonly IShellService _shell;
+    private readonly IPdfRotationInspector? _rotationInspector;
+    private readonly IPdfFormInspector? _formInspector;
+    private readonly IPdfBookmarkInspector? _bookmarkInspector;
+    private readonly IPdfSignatureInspector? _signatureInspector;
     private CancellationTokenSource? _cancellation;
 
     [ObservableProperty]
@@ -35,7 +39,28 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     private int _pagesPerPart = 2;
 
     [ObservableProperty]
+    private int _bookmarkLevel = 1;
+
+    [ObservableProperty]
     private int _rotationAngle = 90;
+
+    [ObservableProperty]
+    private RotationModeOption _selectedRotationMode = new(PdfRotationMode.Fixed, "固定角度");
+
+    [ObservableProperty]
+    private bool _showRotationAngle;
+
+    [ObservableProperty]
+    private bool _showRotationAuto;
+
+    [ObservableProperty]
+    private bool _isInspecting;
+
+    [ObservableProperty]
+    private bool _hasRotationPages;
+
+    [ObservableProperty]
+    private string _rotationInspectionSummary = "检测后逐页确认要旋转的页面。";
 
     [ObservableProperty]
     private SplitModeOption _selectedSplitMode;
@@ -59,10 +84,156 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     private bool _showSplitRanges;
 
     [ObservableProperty]
+    private bool _showSplitBookmarks;
+
+    [ObservableProperty]
     private bool _showRotation;
 
     [ObservableProperty]
     private bool _showOptimization;
+
+    [ObservableProperty]
+    private bool _showCompressionOptions;
+
+    [ObservableProperty]
+    private bool _showCropOptions;
+    [ObservableProperty]
+    private PdfCropModeOption _selectedCropMode = null!;
+
+    [ObservableProperty]
+    private PdfCropUnitOption _selectedCropUnit = null!;
+
+    [ObservableProperty]
+    private double _cropLeft = 10;
+
+    [ObservableProperty]
+    private double _cropBottom = 10;
+
+    [ObservableProperty]
+    private double _cropRight = 10;
+
+    [ObservableProperty]
+    private double _cropTop = 10;
+
+    [ObservableProperty]
+    private bool _showCropInsets = true;
+
+    [ObservableProperty]
+    private bool _showRedactOptions;
+
+    [ObservableProperty]
+    private string _redactPatterns = string.Empty;
+
+    [ObservableProperty]
+    private PdfRedactionModeOption _selectedRedactionMode = null!;
+
+    [ObservableProperty]
+    private bool _redactMatchCase;
+
+    [ObservableProperty]
+    private bool _showImageExportOptions;
+
+    [ObservableProperty]
+    private bool _showFormOptions;
+
+    [ObservableProperty]
+    private bool _hasFormFields;
+
+    [ObservableProperty]
+    private bool _isLoadingForm;
+
+    [ObservableProperty]
+    private string _formSummary = "读取表单后可逐项填写。";
+
+    [ObservableProperty]
+    private bool _flattenForm;
+
+    [ObservableProperty]
+    private bool _showBookmarkOptions;
+
+    [ObservableProperty]
+    private bool _hasBookmarks;
+
+    [ObservableProperty]
+    private bool _isLoadingBookmarks;
+
+    [ObservableProperty]
+    private string _bookmarkSummary = "读取书签后可修改标题与页码。";
+
+    [ObservableProperty]
+    private PdfBookmarkEditMode _bookmarkMode = PdfBookmarkEditMode.Replace;
+
+    [ObservableProperty]
+    private bool _bookmarkRowsEditable = true;
+
+    [ObservableProperty]
+    private bool _showSignatureOptions;
+
+    [ObservableProperty]
+    private bool _hasSignatureRows;
+
+    [ObservableProperty]
+    private bool _isLoadingSignatures;
+
+    [ObservableProperty]
+    private string _signatureSummary = "读取后查看每个签名的验证结果。";
+
+    [ObservableProperty]
+    private bool _showSignOptions;
+
+    [ObservableProperty]
+    private string _pfxPath = string.Empty;
+
+    [ObservableProperty]
+    private string _pfxPassword = string.Empty;
+
+    [ObservableProperty]
+    private string _signReason = string.Empty;
+
+    [ObservableProperty]
+    private string _signLocation = string.Empty;
+
+    [ObservableProperty]
+    private bool _showVisibleSignatureBox;
+
+    [ObservableProperty]
+    private SignatureCornerOption _selectedSignatureCorner = null!;
+
+    [ObservableProperty]
+    private int _signaturePage = 1;
+
+    [ObservableProperty]
+    private double _signatureWidthMillimeters = 45;
+
+    [ObservableProperty]
+    private double _signatureHeightMillimeters = 20;
+
+    [ObservableProperty]
+    private string _signatureText = string.Empty;
+
+    [ObservableProperty]
+    private string _sealImagePath = string.Empty;
+
+    [ObservableProperty]
+    private ImageExportFormatOption _selectedImageExportFormat = new(PdfImageExportFormat.Png, "PNG（无损）");
+
+    [ObservableProperty]
+    private int _imageExportDpi = 150;
+
+    [ObservableProperty]
+    private CompressionModeOption _selectedCompressionMode = new(PdfCompressionMode.RebuildPages, "图片版重建");
+
+    [ObservableProperty]
+    private CompressionPresetOption _selectedCompressionPreset = null!;
+
+    [ObservableProperty]
+    private int _compressionDpi = 150;
+
+    [ObservableProperty]
+    private int _compressionQuality = 80;
+
+    [ObservableProperty]
+    private bool _compressionGrayscale = true;
 
     [ObservableProperty]
     private bool _showWatermarkOptions;
@@ -72,6 +243,12 @@ public partial class ToolWorkspaceViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _showWatermarkImage;
+
+    [ObservableProperty]
+    private bool _showWatermarkLayout;
+
+    [ObservableProperty]
+    private bool _showWatermarkRotation;
 
     [ObservableProperty]
     private bool _showEncryptionOptions;
@@ -84,6 +261,15 @@ public partial class ToolWorkspaceViewModel : ObservableObject
 
     [ObservableProperty]
     private WatermarkModeOption _selectedWatermarkMode = new(PdfWatermarkKind.Text, "文字水印");
+
+    [ObservableProperty]
+    private WatermarkLayoutOption _selectedWatermarkLayout = new(PdfWatermarkLayout.Diagonal, "居中倾斜");
+
+    [ObservableProperty]
+    private WatermarkColorOption _selectedWatermarkColor = WatermarkColorOption.Presets[0];
+
+    [ObservableProperty]
+    private bool _watermarkBehindContent = true;
 
     [ObservableProperty]
     private string _watermarkText = "内部资料";
@@ -148,11 +334,22 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     private string _inputHint = "支持 PDF 文件，可调整处理顺序";
 
-    public ToolWorkspaceViewModel(PdfJobService jobs, IFileDialogService dialogs, IShellService shell)
+    public ToolWorkspaceViewModel(
+        PdfJobService jobs,
+        IFileDialogService dialogs,
+        IShellService shell,
+        IPdfRotationInspector? rotationInspector = null,
+        IPdfFormInspector? formInspector = null,
+        IPdfBookmarkInspector? bookmarkInspector = null,
+        IPdfSignatureInspector? signatureInspector = null)
     {
         _jobs = jobs;
         _dialogs = dialogs;
         _shell = shell;
+        _rotationInspector = rotationInspector;
+        _formInspector = formInspector;
+        _bookmarkInspector = bookmarkInspector;
+        _signatureInspector = signatureInspector;
         _selectedSplitMode = SplitModes[0];
         _selectedOptimization = OptimizationLevels[0];
         Files.CollectionChanged += OnFilesChanged;
@@ -162,13 +359,30 @@ public partial class ToolWorkspaceViewModel : ObservableObject
 
     public ObservableCollection<string> OutputFiles { get; } = [];
 
+    public ObservableCollection<RotationPageItem> RotationPages { get; } = [];
+
+    public ObservableCollection<FormFieldItem> FormFields { get; } = [];
+
+    public ObservableCollection<BookmarkRowItem> BookmarkRows { get; } = [];
+
+    public ObservableCollection<SignatureRowItem> SignatureRows { get; } = [];
+
+    public IReadOnlyList<SignatureCornerOption> SignatureCorners { get; } =
+    [
+        new(PdfSignatureCorner.BottomRight, "右下角"),
+        new(PdfSignatureCorner.BottomLeft, "左下角"),
+        new(PdfSignatureCorner.TopRight, "右上角"),
+        new(PdfSignatureCorner.TopLeft, "左上角")
+    ];
+
     public ObservableCollection<string> ConversionWarnings { get; } = [];
 
     public IReadOnlyList<SplitModeOption> SplitModes { get; } =
     [
         new(PdfSplitMode.EveryPage, "每一页拆为一个文件"),
         new(PdfSplitMode.PageCount, "每 N 页拆为一个文件"),
-        new(PdfSplitMode.CustomRanges, "按自定义范围拆分")
+        new(PdfSplitMode.CustomRanges, "按自定义范围拆分"),
+        new(PdfSplitMode.Bookmarks, "按书签（大纲）拆分")
     ];
 
     public IReadOnlyList<OptimizationOption> OptimizationLevels { get; } =
@@ -181,11 +395,67 @@ public partial class ToolWorkspaceViewModel : ObservableObject
 
     public IReadOnlyList<int> RotationAngles { get; } = [90, 180, 270];
 
+    public IReadOnlyList<RotationModeOption> RotationModes { get; } =
+    [
+        new(PdfRotationMode.Fixed, "固定角度"),
+        new(PdfRotationMode.Auto, "自动检测方向")
+    ];
+
+    public IReadOnlyList<CompressionModeOption> CompressionModes { get; } =
+    [
+        new(PdfCompressionMode.RebuildPages, "图片版重建"),
+        new(PdfCompressionMode.ReplaceImages, "原地替换图片")
+    ];
+
+    public IReadOnlyList<CompressionPresetOption> CompressionPresets { get; } =
+    [
+        new("轻度（200 DPI / q85）", 200, 85),
+        new("标准（150 DPI / q80）", 150, 80),
+        new("强力（100 DPI / q70）", 100, 70)
+    ];
+
+    public IReadOnlyList<ImageExportFormatOption> ImageExportFormats { get; } =
+    [
+        new(PdfImageExportFormat.Png, "PNG（无损）"),
+        new(PdfImageExportFormat.Jpeg, "JPEG（体积小）")
+    ];
+
+    public IReadOnlyList<PdfCropModeOption> CropModes { get; } =
+    [
+        new(PdfCropMode.Insets, "裁剪四边留白"),
+        new(PdfCropMode.Reset, "恢复完整页面")
+    ];
+
+    public IReadOnlyList<PdfCropUnitOption> CropUnits { get; } =
+    [
+        new(PdfCropUnit.Millimeters, "毫米"),
+        new(PdfCropUnit.Points, "点（1/72 英寸）")
+    ];
+
+    public IReadOnlyList<PdfRedactionModeOption> RedactionModes { get; } =
+    [
+        new(PdfRedactionMode.Literal, "关键词（每行一个）"),
+        new(PdfRedactionMode.Regex, "正则表达式（每行一个）")
+    ];
+
+    public string CompressionModeHint => SelectedCompressionMode.Value == PdfCompressionMode.RebuildPages
+        ? "整份文档重绘为图片：体积降得最多，但文字不可搜索、书签与表单会丢失。"
+        : "只重编码文档里的图片：保留文字与书签，但处于裁剪路径或结构化内容中的图片会跳过。";
+
     public IReadOnlyList<WatermarkModeOption> WatermarkModes { get; } =
     [
         new(PdfWatermarkKind.Text, "文字水印"),
         new(PdfWatermarkKind.Image, "图片水印")
     ];
+
+    public IReadOnlyList<WatermarkLayoutOption> WatermarkLayouts { get; } =
+    [
+        new(PdfWatermarkLayout.Diagonal, "居中倾斜"),
+        new(PdfWatermarkLayout.Center, "居中水平"),
+        new(PdfWatermarkLayout.Tile, "整页平铺")
+    ];
+
+    public IReadOnlyList<WatermarkColorOption> WatermarkColors { get; } = WatermarkColorOption.Presets;
 
     public void Configure(PdfToolDescriptor tool)
     {
@@ -206,13 +476,23 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         ShowSplitOptions = tool.Kind == PdfOperationKind.Split;
         ShowRotation = tool.Kind == PdfOperationKind.Rotate;
         ShowOptimization = tool.Kind == PdfOperationKind.Optimize;
+        ShowCompressionOptions = tool.Kind == PdfOperationKind.Compress;
+        ShowImageExportOptions = tool.Kind == PdfOperationKind.PdfToImage;
+        ShowCropOptions = tool.Kind == PdfOperationKind.Crop;
+        ShowRedactOptions = tool.Kind == PdfOperationKind.Redact;
+        ShowFormOptions = tool.Kind == PdfOperationKind.FillForm;
+        ShowBookmarkOptions = tool.Kind == PdfOperationKind.EditBookmarks;
+        ShowSignatureOptions = tool.Kind == PdfOperationKind.VerifySignatures;
+        ShowSignOptions = tool.Kind == PdfOperationKind.SignPdf;
         ShowWatermarkOptions = tool.Kind == PdfOperationKind.Watermark;
         ShowEncryptionOptions = tool.Kind == PdfOperationKind.Encrypt;
         ShowDecryptionOptions = tool.Kind == PdfOperationKind.Decrypt;
         ShowMetadataOptions = tool.Kind == PdfOperationKind.UpdateMetadata;
         ShowPageOrder = tool.Kind == PdfOperationKind.Reorder;
         ShowPageRanges = tool.Kind is PdfOperationKind.Extract or PdfOperationKind.Delete
-            or PdfOperationKind.Rotate or PdfOperationKind.ExtractText or PdfOperationKind.Watermark;
+            or PdfOperationKind.Rotate or PdfOperationKind.ExtractText or PdfOperationKind.Watermark
+            or PdfOperationKind.PdfToImage or PdfOperationKind.ExtractImages
+            or PdfOperationKind.Crop or PdfOperationKind.Redact;
         PageRanges = tool.Kind switch
         {
             PdfOperationKind.Extract => "1-3",
@@ -220,7 +500,9 @@ public partial class ToolWorkspaceViewModel : ObservableObject
             PdfOperationKind.Reorder => "3,1-2",
             _ => string.Empty
         };
-        PageRangeWatermark = tool.Kind is PdfOperationKind.Rotate or PdfOperationKind.ExtractText or PdfOperationKind.Watermark
+        PageRangeWatermark = tool.Kind is PdfOperationKind.Rotate or PdfOperationKind.ExtractText
+            or PdfOperationKind.Watermark or PdfOperationKind.PdfToImage or PdfOperationKind.ExtractImages
+            or PdfOperationKind.Crop or PdfOperationKind.Redact
             ? "留空处理全部页面，或输入 1-3,5"
             : "例如 1-3,5";
         InputHint = tool.InputKind switch
@@ -236,7 +518,32 @@ public partial class ToolWorkspaceViewModel : ObservableObject
             _ => tool.Kind == PdfOperationKind.Merge ? "至少选择两个 PDF，按列表顺序合并" : "选择一个 PDF 文件"
         };
         SelectedSplitMode = SplitModes[0];
+        SelectedRotationMode = RotationModes[0];
+        SelectedCompressionMode = CompressionModes[0];
+        SelectedCompressionPreset = CompressionPresets[1];
+        SelectedImageExportFormat = ImageExportFormats[0];
+        SelectedCropMode = CropModes[0];
+        SelectedCropUnit = CropUnits[0];
+        SelectedRedactionMode = RedactionModes[0];
+        RedactPatterns = string.Empty;
+        RedactMatchCase = false;
+        UpdateCropVisibility();
+        ClearFormFields();
+        ClearBookmarkRows();
+        ClearSignatures();
+        SelectedSignatureCorner = SignatureCorners[0];
+        PfxPath = string.Empty;
+        PfxPassword = string.Empty;
+        SignReason = string.Empty;
+        SignLocation = string.Empty;
+        ShowVisibleSignatureBox = false;
+        SignaturePage = 1;
+        SignatureText = string.Empty;
+        SealImagePath = string.Empty;
         SelectedWatermarkMode = WatermarkModes[0];
+        SelectedWatermarkLayout = WatermarkLayouts[0];
+        SelectedWatermarkColor = WatermarkColors[0];
+        WatermarkBehindContent = true;
         WatermarkText = "内部资料";
         WatermarkImagePath = string.Empty;
         UserPassword = string.Empty;
@@ -246,7 +553,9 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         MetadataSubject = string.Empty;
         MetadataKeywords = string.Empty;
         UpdateWatermarkVisibility();
+        UpdateRotationVisibility();
         UpdateSplitVisibility();
+        DetectRotationCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -444,6 +753,8 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         }
     }
 
+    private bool _acceptProgress;
+
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
     {
@@ -461,9 +772,38 @@ public partial class ToolWorkspaceViewModel : ObservableObject
 
         try
         {
+            if (IsAutoRotation && !HasRotationPages)
+            {
+                StatusMessage = "正在分析页面方向…";
+                _acceptProgress = true;
+                try
+                {
+                    ApplyRotationInspection(await InspectRotationAsync(cancellation.Token));
+                }
+                finally
+                {
+                    // 检测阶段的进度回调是异步投递的，关掉它，否则会盖掉后面的结果文案。
+                    _acceptProgress = false;
+                }
+            }
+
+            if (IsAutoRotation && RotationPages.All(page => page.SelectedAction.Degrees == 0))
+            {
+                StatusMessage = "所有页面都保持原样，没有需要旋转的页面，未生成文件。";
+                ProgressValue = 0;
+                return;
+            }
+
             var request = BuildRequest(target);
+            // Progress<T> 的回调是异步投递的，任务结束后仍可能晚到；完成后要关门，避免把结果覆盖成最后一句进度语。
+            _acceptProgress = true;
             var progress = new Progress<PdfOperationProgress>(update =>
             {
+                if (!_acceptProgress)
+                {
+                    return;
+                }
+
                 if (update.Percent.HasValue)
                 {
                     ProgressValue = update.Percent.Value;
@@ -474,6 +814,7 @@ public partial class ToolWorkspaceViewModel : ObservableObject
             var result = await Task.Run(
                 () => _jobs.ExecuteAsync(request, progress, cancellation.Token),
                 cancellation.Token);
+            _acceptProgress = false;
             foreach (var path in target.CreatedPaths)
             {
                 OutputFiles.Add(path);
@@ -493,14 +834,24 @@ public partial class ToolWorkspaceViewModel : ObservableObject
             HasOutputs = OutputFiles.Count > 0;
             ProgressValue = 100;
             StatusMessage = result.Message;
+            if (IsAutoRotation)
+            {
+                var skipped = RotationPages.Count(page => page.IsSuspect && page.SelectedAction.Degrees == 0);
+                if (skipped > 0)
+                {
+                    StatusMessage += $" 另有 {skipped} 页疑似侧躺未处理。";
+                }
+            }
         }
         catch (OperationCanceledException)
         {
+            _acceptProgress = false;
             StatusMessage = "任务已取消，未处理的源文件保持不变。";
             ProgressValue = 0;
         }
         catch (Exception exception)
         {
+            _acceptProgress = false;
             ErrorMessage = $"处理失败：{exception.Message}";
             StatusMessage = "请检查文件和参数后重试。";
             ProgressValue = 0;
@@ -529,14 +880,61 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         return CurrentTool.Kind switch
         {
             PdfOperationKind.Merge => new MergePdfRequest(sources, target),
-            PdfOperationKind.Split => new SplitPdfRequest(sources[0], SelectedSplitMode.Value, PagesPerPart, PageRanges, target),
+            PdfOperationKind.Split => new SplitPdfRequest(sources[0], SelectedSplitMode.Value, PagesPerPart, PageRanges, target, BookmarkLevel),
             PdfOperationKind.Extract => new ExtractPdfRequest(sources[0], PageRanges, target),
             PdfOperationKind.Delete => new DeletePdfRequest(sources[0], PageRanges, target),
-            PdfOperationKind.Rotate => new RotatePdfRequest(sources[0], PageRanges, RotationAngle, target),
+            PdfOperationKind.Rotate => BuildRotateRequest(sources[0], target),
             PdfOperationKind.Reorder => new ReorderPdfRequest(sources[0], PageOrder, target),
             PdfOperationKind.Optimize => new OptimizePdfRequest(sources[0], SelectedOptimization.Value, target),
+            PdfOperationKind.Compress => new CompressPdfRequest(
+                sources[0],
+                SelectedCompressionMode.Value,
+                CompressionDpi,
+                CompressionQuality,
+                CompressionGrayscale,
+                target),
             PdfOperationKind.ImagesToPdf => new ImagesToPdfRequest(sources, target),
             PdfOperationKind.ExtractText => new ExtractTextPdfRequest(sources[0], PageRanges, target),
+            PdfOperationKind.PdfToImage => new PdfToImageRequest(sources[0], PageRanges, ImageExportDpi, SelectedImageExportFormat.Value, target),
+            PdfOperationKind.ExtractImages => new ExtractImagesRequest(sources[0], PageRanges, target),
+            PdfOperationKind.Crop => new CropPdfRequest(
+                sources[0],
+                PageRanges,
+                SelectedCropMode.Value,
+                CropLeft,
+                CropBottom,
+                CropRight,
+                CropTop,
+                SelectedCropUnit.Value,
+                target),
+            PdfOperationKind.Redact => new RedactPdfRequest(
+                sources[0],
+                PageRanges,
+                RedactPatterns,
+                SelectedRedactionMode.Value,
+                RedactMatchCase,
+                target),
+            PdfOperationKind.FillForm => BuildFillFormRequest(sources[0], target),
+            PdfOperationKind.EditBookmarks => new EditBookmarksPdfRequest(
+                sources[0],
+                BookmarkMode,
+                BookmarkRows.Select(row => row.ToEntry()).ToArray(),
+                target),
+            PdfOperationKind.VerifySignatures => new VerifySignaturesPdfRequest(sources[0], target),
+            PdfOperationKind.SignPdf => new SignPdfRequest(
+                sources[0],
+                PfxPath,
+                PfxPassword,
+                SignReason,
+                SignLocation,
+                ShowVisibleSignatureBox,
+                SelectedSignatureCorner.Value,
+                SignaturePage,
+                SignatureWidthMillimeters,
+                SignatureHeightMillimeters,
+                SignatureText,
+                string.IsNullOrWhiteSpace(SealImagePath) ? null : SealImagePath,
+                target),
             PdfOperationKind.WordToPdf or PdfOperationKind.ExcelToPdf or PdfOperationKind.PowerPointToPdf
                 or PdfOperationKind.MarkdownToPdf or PdfOperationKind.HtmlToPdf or PdfOperationKind.RtfToPdf
                 or PdfOperationKind.TxtToPdf => new DocumentToPdfRequest(
@@ -553,8 +951,11 @@ public partial class ToolWorkspaceViewModel : ObservableObject
                 WatermarkOpacity,
                 WatermarkRotation,
                 WatermarkFontSize,
-                SelectedWatermarkMode.Value == PdfWatermarkKind.Text ? 360 : 180,
-                SelectedWatermarkMode.Value == PdfWatermarkKind.Text ? 120 : 80,
+                SelectedWatermarkMode.Value == PdfWatermarkKind.Image ? 180 : null,
+                SelectedWatermarkMode.Value == PdfWatermarkKind.Image ? 80 : null,
+                SelectedWatermarkLayout.Value,
+                SelectedWatermarkColor.Value,
+                WatermarkBehindContent,
                 target),
             PdfOperationKind.Encrypt => new EncryptPdfRequest(sources[0], UserPassword, OwnerPassword, target),
             PdfOperationKind.Decrypt => new DecryptPdfRequest(sources[0], OwnerPassword, target),
@@ -569,6 +970,39 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         };
     }
 
+    private PdfOperationRequest BuildFillFormRequest(IPdfSource source, IPdfOutputTarget target)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var field in FormFields)
+        {
+            if (string.IsNullOrWhiteSpace(field.Name))
+            {
+                continue;
+            }
+
+            values[field.Name] = field.Value;
+        }
+
+        return new FillFormPdfRequest(source, values, FlattenForm, target);
+    }
+
+    private PdfOperationRequest BuildRotateRequest(IPdfSource source, IPdfOutputTarget target)
+    {
+        if (SelectedRotationMode.Value != PdfRotationMode.Auto)
+        {
+            return new RotatePdfRequest(source, PageRanges, RotationAngle, PdfRotationMode.Fixed, target);
+        }
+
+        var rotations = RotationPages
+            .Where(page => page.SelectedAction.Degrees != 0)
+            .Select(page => new PdfPageRotation(page.PageNumber, page.SelectedAction.Degrees))
+            .ToArray();
+        return new RotatePdfRequest(source, PageRanges, RotationAngle, PdfRotationMode.Selected, target, rotations);
+    }
+
+    private bool IsAutoRotation =>
+        CurrentTool.Kind == PdfOperationKind.Rotate && SelectedRotationMode.Value == PdfRotationMode.Auto;
+
     private bool CanRun() => !IsRunning
         && !string.IsNullOrWhiteSpace(OutputDirectory)
         && Files.Count >= CurrentTool.MinimumInputs
@@ -582,6 +1016,13 @@ public partial class ToolWorkspaceViewModel : ObservableObject
             : !string.IsNullOrWhiteSpace(WatermarkImagePath),
         PdfOperationKind.Encrypt => !string.IsNullOrWhiteSpace(UserPassword),
         PdfOperationKind.Decrypt => !string.IsNullOrWhiteSpace(OwnerPassword),
+        PdfOperationKind.Crop => SelectedCropMode.Value == PdfCropMode.Reset
+            || CropLeft + CropBottom + CropRight + CropTop > 0,
+        PdfOperationKind.Redact => !string.IsNullOrWhiteSpace(RedactPatterns),
+        PdfOperationKind.FillForm => FormFields.Count > 0
+            && FormFields.Any(field => !string.Equals(field.Value, field.CurrentValue, StringComparison.Ordinal)),
+        PdfOperationKind.EditBookmarks => BookmarkMode != PdfBookmarkEditMode.Replace || BookmarkRows.Count > 0,
+        PdfOperationKind.SignPdf => !string.IsNullOrWhiteSpace(PfxPath),
         _ => true
     };
 
@@ -607,8 +1048,20 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     {
         HasFiles = Files.Count > 0;
         ShowEmptyFiles = Files.Count == 0;
+        ClearRotationInspection();
+        ClearFormFields();
+        ClearBookmarkRows();
+        ClearSignatures();
         RunCommand.NotifyCanExecuteChanged();
+        DetectRotationCommand.NotifyCanExecuteChanged();
+        LoadFormCommand.NotifyCanExecuteChanged();
+        LoadBookmarksCommand.NotifyCanExecuteChanged();
+        LoadSignaturesCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnPageRangesChanged(string value) => ClearRotationInspection();
+
+    partial void OnIsInspectingChanged(bool value) => DetectRotationCommand.NotifyCanExecuteChanged();
 
     partial void OnIsRunningChanged(bool value) => RunCommand.NotifyCanExecuteChanged();
 
@@ -622,6 +1075,8 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         RunCommand.NotifyCanExecuteChanged();
     }
 
+    partial void OnSelectedWatermarkLayoutChanged(WatermarkLayoutOption value) => UpdateWatermarkVisibility();
+
     partial void OnWatermarkTextChanged(string value) => RunCommand.NotifyCanExecuteChanged();
 
     partial void OnWatermarkImagePathChanged(string value) => RunCommand.NotifyCanExecuteChanged();
@@ -630,16 +1085,411 @@ public partial class ToolWorkspaceViewModel : ObservableObject
 
     partial void OnOwnerPasswordChanged(string value) => RunCommand.NotifyCanExecuteChanged();
 
+    partial void OnSelectedCompressionModeChanged(CompressionModeOption value) =>
+        OnPropertyChanged(nameof(CompressionModeHint));
+
+    partial void OnSelectedCropModeChanged(PdfCropModeOption value) => UpdateCropVisibility();
+
+    partial void OnPfxPathChanged(string value) => RunCommand.NotifyCanExecuteChanged();
+
+    partial void OnRedactPatternsChanged(string value) => RunCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsLoadingSignaturesChanged(bool value) => LoadSignaturesCommand.NotifyCanExecuteChanged();
+
+    partial void OnCropLeftChanged(double value) => RunCommand.NotifyCanExecuteChanged();
+
+    partial void OnCropBottomChanged(double value) => RunCommand.NotifyCanExecuteChanged();
+
+    partial void OnCropRightChanged(double value) => RunCommand.NotifyCanExecuteChanged();
+
+    partial void OnCropTopChanged(double value) => RunCommand.NotifyCanExecuteChanged();
+
+    private void UpdateCropVisibility() =>
+        ShowCropInsets = ShowCropOptions && SelectedCropMode is not null && SelectedCropMode.Value == PdfCropMode.Insets;
+
+    partial void OnSelectedCompressionPresetChanged(CompressionPresetOption value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        CompressionDpi = value.Dpi;
+        CompressionQuality = value.Quality;
+    }
+
+    partial void OnSelectedRotationModeChanged(RotationModeOption value)
+    {
+        UpdateRotationVisibility();
+        DetectRotationCommand.NotifyCanExecuteChanged();
+    }
+
+    private void UpdateRotationVisibility()
+    {
+        var isRotate = ShowRotation;
+        ShowRotationAngle = isRotate && SelectedRotationMode.Value == PdfRotationMode.Fixed;
+        ShowRotationAuto = isRotate && SelectedRotationMode.Value == PdfRotationMode.Auto;
+    }
+
+    /// <summary>Runs the orientation report for the rotation preview list.</summary>
+    [RelayCommand(CanExecute = nameof(CanInspectRotation))]
+    private async Task DetectRotationAsync()
+    {
+        if (Files.Count == 0)
+        {
+            return;
+        }
+
+        IsInspecting = true;
+        ErrorMessage = string.Empty;
+        StatusMessage = "正在分析页面方向…";
+        _acceptProgress = true;
+        try
+        {
+            var inspection = await InspectRotationAsync(CancellationToken.None);
+            _acceptProgress = false;
+            ApplyRotationInspection(inspection);
+            StatusMessage = SummarizeRotationInspection();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _acceptProgress = false;
+            ErrorMessage = $"检测失败：{exception.Message}";
+            StatusMessage = "请检查文件和页码范围后重试。";
+        }
+        finally
+        {
+            IsInspecting = false;
+        }
+    }
+
+    [RelayCommand]
+    private void UseSuggestedRotations()
+    {
+        foreach (var page in RotationPages)
+        {
+            page.UseSuggestion();
+        }
+    }
+
+    [RelayCommand]
+    private void ClearRotationSelection()
+    {
+        foreach (var page in RotationPages)
+        {
+            page.KeepUnchanged();
+        }
+    }
+
+    private bool CanInspectRotation() =>
+        !IsRunning && !IsInspecting && ShowRotation && Files.Count > 0 && _rotationInspector is not null;
+
+    /// <summary>Reads the fillable fields of the selected document into the editor list.</summary>
+    [RelayCommand(CanExecute = nameof(CanLoadForm))]
+    private async Task LoadFormAsync()
+    {
+        if (Files.Count == 0 || _formInspector is null)
+        {
+            return;
+        }
+
+        IsLoadingForm = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            var source = new LocalPdfSource(Files[0].Path);
+            var schema = await Task.Run(() => _formInspector.InspectAsync(source, CancellationToken.None));
+            ClearFormFields();
+            foreach (var field in schema.Fields)
+            {
+                var item = new FormFieldItem(field);
+                item.PropertyChanged += OnFormFieldChanged;
+                FormFields.Add(item);
+            }
+
+            HasFormFields = FormFields.Count > 0;
+            FormSummary = HasFormFields
+                ? $"共 {FormFields.Count} 个字段，修改后点击开始处理。"
+                : "这份 PDF 没有可填写的表单字段。";
+            RunCommand.NotifyCanExecuteChanged();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            ErrorMessage = $"读取表单失败：{exception.Message}";
+        }
+        finally
+        {
+            IsLoadingForm = false;
+        }
+    }
+
+    private bool CanLoadForm() =>
+        !IsRunning && !IsLoadingForm && ShowFormOptions && Files.Count > 0 && _formInspector is not null;
+
+    private void OnFormFieldChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) =>
+        RunCommand.NotifyCanExecuteChanged();
+
+    private void ClearFormFields()
+    {
+        foreach (var item in FormFields)
+        {
+            item.PropertyChanged -= OnFormFieldChanged;
+        }
+
+        FormFields.Clear();
+        HasFormFields = false;
+        FormSummary = "读取表单后可逐项填写。";
+    }
+
+    /// <summary>Reads the current outline into the editor list.</summary>
+    [RelayCommand(CanExecute = nameof(CanLoadBookmarks))]
+    private async Task LoadBookmarksAsync()
+    {
+        if (Files.Count == 0 || _bookmarkInspector is null)
+        {
+            return;
+        }
+
+        IsLoadingBookmarks = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            var source = new LocalPdfSource(Files[0].Path);
+            var outline = await Task.Run(() => _bookmarkInspector.InspectAsync(source, CancellationToken.None));
+            ClearBookmarkRows();
+            foreach (var entry in outline.Entries)
+            {
+                BookmarkRows.Add(new BookmarkRowItem(entry.Title, entry.Level, entry.PageNumber));
+            }
+
+            BookmarkMode = PdfBookmarkEditMode.Replace;
+            BookmarkRowsEditable = true;
+            HasBookmarks = BookmarkRows.Count > 0;
+            BookmarkSummary = HasBookmarks
+                ? $"共 {BookmarkRows.Count} 条书签，可修改标题、级别和页码。"
+                : "这份 PDF 没有书签，可添加或从正文标题重建。";
+            RunCommand.NotifyCanExecuteChanged();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            ErrorMessage = $"读取书签失败：{exception.Message}";
+        }
+        finally
+        {
+            IsLoadingBookmarks = false;
+        }
+    }
+
+    private bool CanLoadBookmarks() =>
+        !IsRunning && !IsLoadingBookmarks && ShowBookmarkOptions && Files.Count > 0 && _bookmarkInspector is not null;
+
+    /// <summary>Reads the signature report so the user can see each verdict before writing the report file.</summary>
+    [RelayCommand(CanExecute = nameof(CanLoadSignatures))]
+    private async Task LoadSignaturesAsync()
+    {
+        if (Files.Count == 0 || _signatureInspector is null)
+        {
+            return;
+        }
+
+        IsLoadingSignatures = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            var source = new LocalPdfSource(Files[0].Path);
+            var report = await Task.Run(() => _signatureInspector.InspectAsync(source, CancellationToken.None));
+            ClearSignatures();
+            foreach (var signature in report.Signatures)
+            {
+                SignatureRows.Add(Describe(signature));
+            }
+
+            HasSignatureRows = SignatureRows.Count > 0;
+            SignatureSummary = HasSignatureRows
+                ? $"共 {report.Signatures.Count} 个签名，{report.TrustworthyCount} 个通过。点击开始处理生成报告。"
+                : "这份 PDF 没有数字签名。";
+            RunCommand.NotifyCanExecuteChanged();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            ErrorMessage = $"读取签名失败：{exception.Message}";
+        }
+        finally
+        {
+            IsLoadingSignatures = false;
+        }
+    }
+
+    private bool CanLoadSignatures() =>
+        !IsRunning && !IsLoadingSignatures && ShowSignatureOptions && Files.Count > 0 && _signatureInspector is not null;
+
+    private static SignatureRowItem Describe(PdfSignatureSummary signature) => new(
+        signature.FieldName,
+        signature.SignerName ?? "(未提供签名人)",
+        signature.SigningTime is null ? "时间未知" : signature.SigningTime.Value.ToString("yyyy-MM-dd HH:mm"),
+        signature.IsTrustworthy ? "通过" : "需要关注",
+        $"数学签名 {Label(signature.MathematicalSignature)} · 摘要 {Label(signature.MessageDigest)} · 证书链 {Label(signature.CertificateChain)}" +
+        (signature.CoversWholeDocument ? string.Empty : " · 未覆盖全文"),
+        signature.IsTrustworthy);
+
+    private static string Label(PdfSignatureValidationState state) => state switch
+    {
+        PdfSignatureValidationState.Valid => "通过",
+        PdfSignatureValidationState.Invalid => "失败",
+        PdfSignatureValidationState.Indeterminate => "无法判定",
+        PdfSignatureValidationState.Error => "出错",
+        _ => "未检查"
+    };
+
+    private void ClearSignatures()
+    {
+        SignatureRows.Clear();
+        HasSignatureRows = false;
+        SignatureSummary = "读取后查看每个签名的验证结果。";
+    }
+
+    [RelayCommand]
+    private async Task BrowseCertificateAsync()
+    {
+        var path = await _dialogs.PickFileAsync("选择签名证书", "证书文件", ["*.pfx", "*.p12"]);
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            PfxPath = path;
+            RunCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    [RelayCommand]
+    private async Task BrowseSealImageAsync()
+    {
+        var path = await _dialogs.PickFileAsync("选择印章图片", "图片", ["*.png", "*.jpg", "*.jpeg", "*.bmp"]);
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            SealImagePath = path;
+        }
+    }
+
+    [RelayCommand]
+    private void AddBookmarkRow()
+    {
+        var level = BookmarkRows.Count == 0 ? 1 : Math.Min(9, BookmarkRows[^1].Level + 1);
+        BookmarkRows.Add(BookmarkRowItem.New(level, 1));
+        BookmarkMode = PdfBookmarkEditMode.Replace;
+        BookmarkRowsEditable = true;
+        HasBookmarks = true;
+        RunCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private void RemoveBookmarkRow(BookmarkRowItem? row)
+    {
+        if (row is not null)
+        {
+            BookmarkRows.Remove(row);
+            HasBookmarks = BookmarkRows.Count > 0;
+            RunCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    [RelayCommand]
+    private void DeleteAllBookmarks()
+    {
+        ClearBookmarkRows();
+        BookmarkMode = PdfBookmarkEditMode.RemoveAll;
+        BookmarkRowsEditable = false;
+        BookmarkSummary = "将删除全部书签。点击开始处理生效。";
+        RunCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private void RebuildBookmarksFromHeadings()
+    {
+        ClearBookmarkRows();
+        BookmarkMode = PdfBookmarkEditMode.RebuildFromHeadings;
+        BookmarkRowsEditable = false;
+        BookmarkSummary = "将按正文标题重建书签。点击开始处理生效。";
+        RunCommand.NotifyCanExecuteChanged();
+    }
+
+    private void ClearBookmarkRows()
+    {
+        BookmarkRows.Clear();
+        HasBookmarks = false;
+        BookmarkMode = PdfBookmarkEditMode.Replace;
+        BookmarkRowsEditable = true;
+        BookmarkSummary = "读取书签后可修改标题与页码。";
+    }
+
+    private Task<PdfRotationInspection> InspectRotationAsync(CancellationToken cancellationToken)
+    {
+        var inspector = _rotationInspector
+            ?? throw new InvalidOperationException("当前宿主没有提供页面方向检测服务。");
+        var source = new LocalPdfSource(Files[0].Path);
+        var progress = new Progress<PdfOperationProgress>(update => StatusMessage = update.Message);
+        return Task.Run(() => inspector.InspectAsync(source, PageRanges, progress, cancellationToken), cancellationToken);
+    }
+
+    private void ApplyRotationInspection(PdfRotationInspection inspection)
+    {
+        RotationPages.Clear();
+        foreach (var page in inspection.Pages)
+        {
+            RotationPages.Add(new RotationPageItem(page));
+        }
+
+        HasRotationPages = RotationPages.Count > 0;
+    }
+
+    private void ClearRotationInspection()
+    {
+        if (RotationPages.Count > 0)
+        {
+            RotationPages.Clear();
+        }
+
+        HasRotationPages = false;
+        RotationInspectionSummary = "检测后逐页确认要旋转的页面。";
+    }
+
+    private string SummarizeRotationInspection()
+    {
+        if (RotationPages.Count == 0)
+        {
+            return "没有可检测的页面。";
+        }
+
+        var parts = new List<string>();
+        AddCount(parts, RotationPages.Count(page => page.Verdict == PdfPageOrientationVerdict.Rotate), "页需要旋转");
+        AddCount(parts, RotationPages.Count(page => page.IsSuspect), "页疑似侧躺");
+        AddCount(parts, RotationPages.Count(page => page.Verdict == PdfPageOrientationVerdict.Unknown), "页无法判断");
+        AddCount(parts, RotationPages.Count(page => page.Verdict == PdfPageOrientationVerdict.Upright), "页方向正常");
+        RotationInspectionSummary = $"共 {RotationPages.Count} 页：{string.Join("，", parts)}。勾选需要处理的页面后点击开始处理。";
+        return RotationInspectionSummary;
+    }
+
+    private static void AddCount(ICollection<string> parts, int count, string label)
+    {
+        if (count > 0)
+        {
+            parts.Add($"{count} {label}");
+        }
+    }
+
     private void UpdateWatermarkVisibility()
     {
         ShowWatermarkText = ShowWatermarkOptions && SelectedWatermarkMode.Value == PdfWatermarkKind.Text;
         ShowWatermarkImage = ShowWatermarkOptions && SelectedWatermarkMode.Value == PdfWatermarkKind.Image;
+        // 图片水印只能居中放置，布局与角度选项仅对文字水印有意义。
+        ShowWatermarkLayout = ShowWatermarkText;
+        ShowWatermarkRotation = ShowWatermarkOptions
+            && (ShowWatermarkImage || SelectedWatermarkLayout.Value != PdfWatermarkLayout.Center);
     }
 
     private void UpdateSplitVisibility()
     {
         ShowSplitPageCount = ShowSplitOptions && SelectedSplitMode.Value == PdfSplitMode.PageCount;
         ShowSplitRanges = ShowSplitOptions && SelectedSplitMode.Value == PdfSplitMode.CustomRanges;
+        ShowSplitBookmarks = ShowSplitOptions && SelectedSplitMode.Value == PdfSplitMode.Bookmarks;
         if (ShowSplitRanges && string.IsNullOrWhiteSpace(PageRanges))
         {
             PageRanges = "1-2,3-4";

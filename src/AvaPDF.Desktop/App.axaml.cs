@@ -2,6 +2,8 @@ using AvaPDF.Converters.OfficeIMO;
 using AvaPDF.Desktop.Services;
 using AvaPDF.Desktop.ViewModels;
 using AvaPDF.Desktop.Views;
+using AvaPDF.Images.Skia;
+using AvaPDF.Signing.OfficeIMO;
 using AvaPDF.Pdf.OfficeIMO;
 using Avalonia;
 using Avalonia.Controls;
@@ -52,12 +54,15 @@ public sealed partial class App : Avalonia.Application
             var services = new ServiceCollection();
             services.AddOfficeImoPdf();
             services.AddOfficeImoDocumentConverters();
+            services.AddSkiaPdfImages();
+            services.AddX509PdfSigning();
             services.AddSingleton<IFileDialogService, FileDialogService>();
             services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IThemeService, ThemeService>();
             services.AddSingleton<IUpdateService, UpdateService>();
             services.AddSingleton<IVelopackUpdateService, VelopackUpdateService>();
             services.AddSingleton<IProxySettingsService, ProxySettingsService>();
+            services.AddSingleton<IToolPreferencesService, ToolPreferencesService>();
             services.AddSingleton<MainWindowViewModel>();
 
             var provider = services.BuildServiceProvider();
