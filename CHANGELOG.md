@@ -7,7 +7,11 @@
 ### 修复
 
 - 修复 Native AOT 版本一选工具就崩溃：侧边栏收藏与最近使用用反射方式读写 JSON，而 AOT 发布默认禁用反射序列化（`JsonSerializerIsReflectionEnabledByDefault=false`），`ToolPreferencesService.Save()` 会抛 `InvalidOperationException` 并且未被捕获。带 `--tool` 启动（右键菜单快速操作）和点击侧边栏任意工具都会触发，表现为进程直接退出（`0xc0000409`）。现改用源生成的 `ToolPreferencesJsonContext`，并把序列化异常降级为“本次不记录偏好”，不再影响启动。
-- 发布流程新增 CLI 启动自检：`eng/measure-desktop.ps1` 在测量启动时间后会额外用 `--tool optimize` 拉一次窗口，进程提前退出或窗口 45 秒内没出现就失败。此前的 AOT 任务只测普通启动，因此没能拦住 0.3.0/0.3.1 的这个崩溃。
+- 发布流程新增 CLI 自检（`eng/test-desktop-cli.ps1`）：用**刚发布的那个可执行文件**把 29 个工具入口逐个拉起窗口，再用 `--auto` 真跑一遍「提取文本」与「TXT 转 PDF」并检查产物落盘，总计约一分钟。此前的 AOT 任务只测普通启动，因此没能拦住 0.3.0/0.3.1 的这个崩溃。
+
+### 改进
+
+- 删除独立的 `tests/AvaPDF.AotSmoke` 工程：它编译要两三分钟，测的却是一个用户永远拿不到的程序，而本次崩溃正好发生在它碰不到的桌面层。改为验证已发布的二进制，耗时从分钟级降到秒级。`publish-desktop.ps1` 的 `-SkipAotSmoke` 开关相应改为 `-SkipCliCheck`。
 
 ## [0.3.1] - 2026-11-30
 

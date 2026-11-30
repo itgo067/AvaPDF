@@ -54,7 +54,6 @@ src/
   AvaPDF.Desktop/         Avalonia 12、MVVM、文件对话框、桌面组合根
 tests/
   AvaPDF.Tests/           页码解析测试与真实 PDF 操作测试
-  AvaPDF.AotSmoke/        覆盖全部 PDF 功能的 Native AOT 冒烟测试
 ```
 
 依赖方向：

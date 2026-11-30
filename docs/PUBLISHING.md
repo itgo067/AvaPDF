@@ -11,18 +11,19 @@ powershell -File eng/publish-desktop.ps1
 脚本执行以下步骤：
 
 1. 通过 `vswhere` 检测 Visual Studio C++ x64 工具链。
-2. 条件满足时，以 Native AOT 发布 `AvaPDF.AotSmoke`。
-3. 在 AOT 环境运行 23 个验证场景，覆盖 20 个工具：既有 PDF 页面与内容工具、现代与旧版 Office 转换、水印、加解密和元数据。
-4. 冒烟测试通过后发布 Native AOT 桌面程序。
-5. 三次启动桌面程序并测量主窗口创建耗时，统计 EXE、完整目录和 ZIP 体积，生成 JSON、Markdown 和不含 PDB 的 ZIP 包。
-6. 工具链缺失、AOT 发布失败或任何验证失败时，明确警告并发布自包含 CoreCLR 版本，同样记录体积和启动指标。
+2. 以 Native AOT 发布桌面程序（工具链缺失时改为自包含 CoreCLR 发布）。
+3. 三次启动桌面程序并测量主窗口创建耗时，统计 EXE、完整目录和 ZIP 体积，生成 JSON、Markdown 和不含 PDB 的 ZIP 包。
+4. 用刚发布的桌面程序做 CLI 自检（`eng/test-desktop-cli.ps1`）：29 个工具入口逐个拉起窗口，再用 `--auto` 真跑一遍「提取文本」和「TXT 转 PDF」，检验产物是否落盘。
+5. 任一环节失败即返回非零退出码；`-SkipCliCheck` 可以只发布不验证。
+
+> 自检刻意跑在发布出来的程序上，而不是单独的测试工程：用户拿到的是这个二进制，
+> 0.3.0/0.3.1 的 Native AOT 崩溃正是因为以前只测了一个独立的冒烟工程而漏掉的。
 
 输出目录：
 
 ```text
 artifacts/publish/win-x64-aot/       Native AOT 桌面程序
 artifacts/publish/win-x64-coreclr/   自包含 CoreCLR 桌面程序
-artifacts/publish/aot-smoke/         AOT 验证程序
 artifacts/publish/AvaPDF-win-x64-aot.zip
 artifacts/metrics/win-x64-aot.json   完整机器可读指标
 artifacts/metrics/win-x64-aot.md     可读指标摘要
@@ -32,9 +33,9 @@ artifacts/metrics/win-x64-aot.md     可读指标摘要
 
 ## CI 验证
 
-工作流 `.github/workflows/desktop-aot.yml` 在 `main` 推送、相关 Pull Request 和手动触发时运行于 `windows-latest`。日常 CI 使用 `-RequireAot -SkipAotSmoke`，执行轻量 Desktop AOT 构建和三次窗口启动验证，不再重复编译独立 AotSmoke。工具链缺失、AOT 编译失败或窗口启动超时都会使工作流失败，不会静默回退。
+工作流 `.github/workflows/desktop-aot.yml` 在 `main` 推送、相关 Pull Request 和手动触发时运行于 `windows-latest`。每次都会发布 Native AOT 桌面程序，然后执行三件事：三次窗口启动计时、29 个工具入口拉起、两条端到端操作（提取文本、TXT 转 PDF）。工具链缺失、AOT 编译失败、任何一次窗口启动超时或产物缺失都会使工作流失败，不会静默回退。
 
-只有 Release 构建保留完整 AotSmoke，覆盖 23 个场景和全部 20 个工具；日常 PR 不重复执行这部分全量操作验证。
+全部检查都跑在刚发布的那个可执行文件上，耗时约一分钟，不再额外编译独立的测试工程。
 
 每次成功运行会将指标写入 Job Summary，并上传 ZIP、JSON 和 Markdown 指标，产物保留 14 天。
 
