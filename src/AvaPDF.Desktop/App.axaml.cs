@@ -1,3 +1,4 @@
+using AvaPDF.Application.Operations;
 using AvaPDF.Converters.OfficeIMO;
 using AvaPDF.Desktop.Services;
 using AvaPDF.Desktop.ViewModels;
@@ -27,6 +28,13 @@ public sealed partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var startupOptions = StartupOptions.Parse(desktop.Args);
+            if (startupOptions.SelfTest)
+            {
+                RunSelfTest(startupOptions.SelfTestDirectory!);
+                return;
+            }
+
             var trayIcon = new TrayIcon
             {
                 Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://AvaPDF.Desktop/Assets/AppIcon.ico"))),
@@ -51,21 +59,7 @@ public sealed partial class App : Avalonia.Application
                 trayIcons[0].Menu = menu;
             }
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var services = new ServiceCollection();
-            services.AddOfficeImoPdf();
-            services.AddOfficeImoDocumentConverters();
-            services.AddSkiaPdfImages();
-            services.AddX509PdfSigning();
-            services.AddSingleton<IFileDialogService, FileDialogService>();
-            services.AddSingleton<IShellService, ShellService>();
-            services.AddSingleton<IThemeService, ThemeService>();
-            services.AddSingleton<IUpdateService, UpdateService>();
-            services.AddSingleton<IVelopackUpdateService, VelopackUpdateService>();
-            services.AddSingleton<IProxySettingsService, ProxySettingsService>();
-            services.AddSingleton<IToolPreferencesService, ToolPreferencesService>();
-            services.AddSingleton<MainWindowViewModel>();
-
-            var provider = services.BuildServiceProvider();
+            var provider = BuildServices();
             provider.GetRequiredService<IThemeService>().ApplySavedTheme();
             var viewModel = provider.GetRequiredService<MainWindowViewModel>();
             var mainWindow = new MainWindow
@@ -95,7 +89,7 @@ public sealed partial class App : Avalonia.Application
             desktop.MainWindow = mainWindow;
             mainWindow.Loaded += async (_, _) =>
             {
-                await viewModel.ApplyStartupOptions(StartupOptions.Parse(desktop.Args));
+                await viewModel.ApplyStartupOptions(startupOptions);
                 await viewModel.CheckForUpdatesAsync();
             };
 
@@ -137,4 +131,49 @@ public sealed partial class App : Avalonia.Application
     }
 
     private void OnTrayExitClick(object? sender, EventArgs e) => _tray?.Exit();
+
+    private static ServiceProvider BuildServices()
+    {
+        var services = new ServiceCollection();
+        services.AddOfficeImoPdf();
+        services.AddOfficeImoDocumentConverters();
+        services.AddSkiaPdfImages();
+        services.AddX509PdfSigning();
+        services.AddSingleton<IFileDialogService, FileDialogService>();
+        services.AddSingleton<IShellService, ShellService>();
+        services.AddSingleton<IThemeService, ThemeService>();
+        services.AddSingleton<IUpdateService, UpdateService>();
+        services.AddSingleton<IVelopackUpdateService, VelopackUpdateService>();
+        services.AddSingleton<IProxySettingsService, ProxySettingsService>();
+        services.AddSingleton<IToolPreferencesService, ToolPreferencesService>();
+        services.AddSingleton<MainWindowViewModel>();
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>
+    /// Runs the built-in self test and terminates with a matching exit code.
+    /// Release verification calls this so the checks run inside the artifact that ships.
+    /// </summary>
+    private static void RunSelfTest(string outputDirectory)
+    {
+        var exitCode = 1;
+        try
+        {
+            using var provider = BuildServices();
+            var handlers = provider.GetServices<IPdfOperationHandler>().ToArray();
+            var failures = AvaPDF.Desktop.SelfTest.DesktopSelfTest
+                .RunAsync(handlers, outputDirectory)
+                .GetAwaiter()
+                .GetResult();
+            exitCode = failures == 0 ? 0 : 1;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"自检未完成：{exception}");
+        }
+        finally
+        {
+            Environment.Exit(exitCode);
+        }
+    }
 }

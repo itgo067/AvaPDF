@@ -6,7 +6,9 @@ param(
     [ValidateRange(10, 120)]
     [int]$TimeoutSeconds = 20,
 
-    [switch]$SkipEndToEnd
+    [switch]$SkipEndToEnd,
+
+    [switch]$SkipSelfTest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -171,6 +173,55 @@ try {
         }
         else {
             Write-Host ("   txt to pdf OK ({0} bytes)" -f $pdf.Length)
+        }
+    }
+
+    if (-not $SkipSelfTest) {
+        # 4) Built-in self test: runs compress/crop/redact/watermark/bookmarks/encrypt/sign/verify
+        #    in-process through the same DI handlers the UI uses. This is the only place the
+        #    Skia encoder and the certificate provider get exercised inside the shipped binary.
+        Write-Host '-- built-in self test --'
+        $selfTestDirectory = Join-Path $work 'self-test'
+        $selfTestProcess = Start-Desktop @("--self-test=$selfTestDirectory")
+        $selfTestDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds * 3)
+        while ([DateTime]::UtcNow -lt $selfTestDeadline) {
+            $selfTestProcess.Refresh()
+            if ($selfTestProcess.HasExited) {
+                break
+            }
+
+            Start-Sleep -Milliseconds 200
+        }
+
+        $selfTestProcess.Refresh()
+        $selfTestExitCode = $null
+        if ($selfTestProcess.HasExited) {
+            $selfTestExitCode = $selfTestProcess.ExitCode
+        }
+
+        Stop-Desktop $selfTestProcess
+        $selfTestReport = Join-Path $selfTestDirectory 'self-test-report.txt'
+        if ($null -eq $selfTestExitCode) {
+            Write-Host '   self test FAIL (did not finish)' -ForegroundColor Red
+            $failures.Add('self-test did not finish')
+        }
+        elseif ($selfTestExitCode -ne 0) {
+            Write-Host "   self test FAIL (exit code $selfTestExitCode)" -ForegroundColor Red
+            if (Test-Path $selfTestReport) {
+                Get-Content $selfTestReport | Where-Object { $_ -like '*[FAIL]*' } | ForEach-Object {
+                    Write-Host "     $_" -ForegroundColor Red
+                }
+            }
+
+            $failures.Add("self-test failed with exit code $selfTestExitCode")
+        }
+        elseif (-not (Test-Path $selfTestReport)) {
+            Write-Host '   self test FAIL (no report written)' -ForegroundColor Red
+            $failures.Add('self-test wrote no report')
+        }
+        else {
+            $summary = Get-Content $selfTestReport | Where-Object { $_ -like '*Result: PASS*' } | Select-Object -First 1
+            Write-Host ("   self test OK ({0})" -f $summary)
         }
     }
 

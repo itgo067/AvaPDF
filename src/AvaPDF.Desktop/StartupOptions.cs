@@ -8,9 +8,16 @@ public sealed record StartupOptions(
     IReadOnlyList<string> Files,
     PdfOperationKind? Tool,
     string? Error = null,
-    bool AutoRun = false)
+    bool AutoRun = false,
+    string? SelfTestDirectory = null)
 {
     public static string JobDirectory { get; } = Path.Combine(Path.GetTempPath(), "AvaPDF", "Jobs");
+
+    /// <summary>
+    /// When set, the app runs the built-in self test and exits instead of opening a window.
+    /// Used by release verification, which has to exercise the shipped binary rather than a test host.
+    /// </summary>
+    public bool SelfTest => SelfTestDirectory is not null;
 
     public static StartupOptions Parse(IReadOnlyList<string>? arguments)
     {
@@ -22,9 +29,25 @@ public sealed record StartupOptions(
         var files = new List<string>();
         PdfOperationKind? tool = null;
         var autoRun = false;
+        string? selfTestDirectory = null;
         for (var index = 0; index < arguments.Count; index++)
         {
             var argument = arguments[index];
+            if (argument == "--self-test")
+            {
+                selfTestDirectory = AvaPDF.Desktop.SelfTest.DesktopSelfTest.DefaultDirectory;
+                continue;
+            }
+
+            if (argument.StartsWith("--self-test=", StringComparison.OrdinalIgnoreCase))
+            {
+                var directory = argument["--self-test=".Length..];
+                selfTestDirectory = string.IsNullOrWhiteSpace(directory)
+                    ? AvaPDF.Desktop.SelfTest.DesktopSelfTest.DefaultDirectory
+                    : directory;
+                continue;
+            }
+
             if (argument == "--auto")
             {
                 autoRun = true;
@@ -93,7 +116,7 @@ public sealed record StartupOptions(
             files.Add(argument);
         }
 
-        return new StartupOptions(files, tool, AutoRun: autoRun);
+        return new StartupOptions(files, tool, AutoRun: autoRun, SelfTestDirectory: selfTestDirectory);
     }
 
     private static StartupOptions ReadJob(string path)

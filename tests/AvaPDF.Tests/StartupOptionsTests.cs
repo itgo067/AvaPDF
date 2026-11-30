@@ -60,4 +60,19 @@ public sealed class StartupOptionsTests
         Assert.NotNull(StartupOptions.Parse(["--file"]).Error);
         Assert.NotNull(StartupOptions.Parse(["--unknown"]).Error);
     }
+
+    [Fact]
+    public void Parses_self_test_with_default_and_explicit_directory()
+    {
+        var defaults = StartupOptions.Parse(["--self-test"]);
+        Assert.True(defaults.SelfTest);
+        Assert.Equal(AvaPDF.Desktop.SelfTest.DesktopSelfTest.DefaultDirectory, defaults.SelfTestDirectory);
+
+        var explicitDirectory = StartupOptions.Parse(["--self-test=/tmp/out"]);
+        Assert.True(explicitDirectory.SelfTest);
+        Assert.Equal("/tmp/out", explicitDirectory.SelfTestDirectory);
+
+        Assert.False(StartupOptions.Parse([]).SelfTest);
+        Assert.False(StartupOptions.Parse(["--tool", "optimize"]).SelfTest);
+    }
 }
