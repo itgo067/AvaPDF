@@ -25,6 +25,9 @@ public sealed class SecurityPdfTests
             48,
             360,
             120,
+            PdfWatermarkLayout.Diagonal,
+            PdfWatermarkColor.Gray,
+            true,
             output);
 
         var result = await new WatermarkPdfHandler().HandleAsync(request, null, CancellationToken.None);
@@ -51,6 +54,9 @@ public sealed class SecurityPdfTests
             48,
             180,
             80,
+            PdfWatermarkLayout.Center,
+            PdfWatermarkColor.Gray,
+            true,
             output);
 
         var result = await new WatermarkPdfHandler().HandleAsync(request, null, CancellationToken.None);

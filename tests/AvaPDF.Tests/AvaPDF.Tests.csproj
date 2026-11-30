@@ -7,7 +7,9 @@
     <ProjectReference Include="../../src/AvaPDF.Application/AvaPDF.Application.csproj" />
     <ProjectReference Include="../../src/AvaPDF.Converters.OfficeIMO/AvaPDF.Converters.OfficeIMO.csproj" />
     <ProjectReference Include="../../src/AvaPDF.Desktop/AvaPDF.Desktop.csproj" />
+    <ProjectReference Include="../../src/AvaPDF.Images.Skia/AvaPDF.Images.Skia.csproj" />
     <ProjectReference Include="../../src/AvaPDF.Pdf.OfficeIMO/AvaPDF.Pdf.OfficeIMO.csproj" />
+    <ProjectReference Include="../../src/AvaPDF.Signing.OfficeIMO/AvaPDF.Signing.OfficeIMO.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">

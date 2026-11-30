@@ -3,6 +3,7 @@ using AvaPDF.Desktop;
 using AvaPDF.Desktop.Services;
 using AvaPDF.Desktop.ViewModels;
 using AvaPDF.Domain;
+using Avalonia.Controls;
 using Ursa.Controls;
 using Xunit;
 
@@ -21,12 +22,20 @@ public sealed class NavigationViewModelTests
         Assert.Same(optimize, viewModel.SelectedTool);
         Assert.Same(optimize, viewModel.Workspace.CurrentTool);
 
-        Assert.All(viewModel.ToolCategories, category => Assert.True(category.IsVerticalCollapsed));
-        var securityCategory = viewModel.ToolCategories.Single(item => Equals(item.Header, "安全与信息"));
+        // 只有当前工具所在的分组展开；分组标题带计数，条目标题带图标字符。
+        // 固定段（收藏 / 最近使用）总是展开，这里只检查分类分组只有一个展开。
+        var categoryGroups = viewModel.ToolCategories
+            .Where(item => item.Header?.ToString()?.StartsWith("收藏") != true
+                && item.Header?.ToString()?.StartsWith("最近使用") != true)
+            .ToArray();
+        Assert.Single(categoryGroups, category => !category.IsVerticalCollapsed);
+        var securityCategory = viewModel.ToolCategories.Single(item => item.Header?.ToString()?.StartsWith("安全与信息") == true);
         var watermarkItem = securityCategory.ItemsSource!.Cast<NavMenuItem>()
-            .Single(item => Equals(item.Header, "添加水印"));
+            .Single(item => item.Header?.ToString()?.EndsWith("添加水印") == true);
         Assert.Same(watermark, watermarkItem.CommandParameter);
-        Assert.Null(watermarkItem.Icon);
+        // 条目图标是按分类着色的色块，而不是纯文字。
+        var icon = Assert.IsType<Border>(watermarkItem.Icon);
+        Assert.Same(ToolCategoryPalette.Soft("安全与信息"), icon.Background);
 
         viewModel.SelectedNavigationNode = watermarkItem;
         Assert.Same(watermark, viewModel.SelectedTool);
@@ -61,6 +70,12 @@ public sealed class NavigationViewModelTests
 
         public Task<string?> PickFolderAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<string?>(null);
+
+        public Task<string?> PickFileAsync(
+            string title,
+            string filterName,
+            string[] patterns,
+            CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
     }
 
     private sealed class FakeShellService : IShellService

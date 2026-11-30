@@ -76,7 +76,8 @@ public sealed class ShellQuickActionTests
             provider.GetRequiredService<PdfJobService>(),
             new FakeFileDialogService(),
             new FakeShellService(),
-            new FakeThemeService());
+            new FakeThemeService(),
+            rotationInspector: provider.GetRequiredService<IPdfRotationInspector>());
     }
 
     private static byte[] CreatePdf(string text) => PdfDocument.Create(pdf =>
@@ -88,6 +89,12 @@ public sealed class ShellQuickActionTests
             Task.FromResult<IReadOnlyList<string>>([]);
 
         public Task<string?> PickFolderAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+
+        public Task<string?> PickFileAsync(
+            string title,
+            string filterName,
+            string[] patterns,
+            CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
     }
 
     private sealed class FakeShellService : IShellService

@@ -93,6 +93,12 @@ public sealed class UpdateNotificationTests
             Task.FromResult<IReadOnlyList<string>>([]);
 
         public Task<string?> PickFolderAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+
+        public Task<string?> PickFileAsync(
+            string title,
+            string filterName,
+            string[] patterns,
+            CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
     }
 
     private sealed class FakeShellService : IShellService

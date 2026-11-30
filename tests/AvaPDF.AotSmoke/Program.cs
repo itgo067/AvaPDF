@@ -3,6 +3,7 @@ using AvaPDF.Application.Abstractions;
 using AvaPDF.Application.Operations;
 using AvaPDF.Converters.OfficeIMO;
 using AvaPDF.Domain;
+using AvaPDF.Images.Skia;
 using AvaPDF.Pdf.OfficeIMO.Features;
 using OfficeIMO.Excel;
 using OfficeIMO.Pdf;
@@ -51,7 +52,7 @@ Smoke.Require(
 
 var rotateOutput = new MemoryOutputTarget();
 await new RotatePdfHandler().HandleAsync(
-    new RotatePdfRequest(Smoke.Source("source.pdf", Smoke.CreatePdf("One", "Two")), "2", 90, rotateOutput),
+    new RotatePdfRequest(Smoke.Source("source.pdf", Smoke.CreatePdf("One", "Two")), "2", 90, PdfRotationMode.Fixed, rotateOutput),
     null,
     CancellationToken.None);
 Smoke.Require(Smoke.Read(rotateOutput.Files["source-rotated.pdf"]).Pages[1].RotationDegrees == 90, "rotate");
@@ -191,6 +192,9 @@ await new WatermarkPdfHandler().HandleAsync(
         48,
         360,
         120,
+        PdfWatermarkLayout.Diagonal,
+        PdfWatermarkColor.Gray,
+        true,
         watermarkOutput),
     null,
     CancellationToken.None);
@@ -224,7 +228,34 @@ await new UpdateMetadataPdfHandler().HandleAsync(
     CancellationToken.None);
 Smoke.Require(Smoke.Read(metadataOutput.Files["source-metadata.pdf"]).Metadata.Title == "AvaPDF title", "metadata");
 
-Console.WriteLine("AOT_OFFICEIMO_SMOKE_OK merge split extract delete rotate reorder optimize images-to-pdf extract-text word excel powerpoint markdown html rtf txt legacy-doc legacy-xls legacy-ppt watermark encrypt decrypt metadata");
+// 压缩：扫描件重建必须依赖 SkiaSharp，这一步同时验证原生库在 AOT 下可用。
+var compressionEncoder = new SkiaPdfImageEncoder();
+var renderedScan = PdfDocument.Load(Smoke.CreatePdf(string.Join('\n', Enumerable.Range(1, 24).Select(line => $"Scanned line {line}"))))
+    .Render.Pages(PdfPageSelection.From([1]), new PdfPageRenderOptions { Dpi = 200 })[0];
+Smoke.Require(compressionEncoder.TryEncode(
+    new PdfImageEncodeRequest(renderedScan.Bytes!, null, null, PdfImageOutputFormat.Jpeg, 85, true),
+    out var scanJpeg), "compression-encode");
+var scannedPdf = PdfDocument.Create(pdf => pdf.Page(page => page
+    .Size(612, 792)
+    .Margin(0)
+    .Content(content => content.Image(scanJpeg.Bytes, 612, 792)))).ToBytes();
+var compressionOutput = new MemoryOutputTarget();
+var compressionResult = await new CompressPdfHandler(compressionEncoder).HandleAsync(
+    new CompressPdfRequest(
+        Smoke.Source("scan.pdf", scannedPdf),
+        PdfCompressionMode.RebuildPages,
+        100,
+        75,
+        true,
+        compressionOutput),
+    null,
+    CancellationToken.None);
+var compressedBytes = compressionOutput.Files[compressionResult.OutputFiles[0]];
+Smoke.Require(compressedBytes.Length < scannedPdf.Length, "compression-smaller");
+Smoke.Require(Smoke.Read(compressedBytes).PageCount == 1, "compression-pages");
+Smoke.Require(Smoke.Read(compressedBytes).Pages[0].Width > 600, "compression-geometry");
+
+Console.WriteLine("AOT_OFFICEIMO_SMOKE_OK merge split extract delete rotate reorder optimize images-to-pdf extract-text word excel powerpoint markdown html rtf txt legacy-doc legacy-xls legacy-ppt watermark encrypt decrypt metadata compression");
 
 internal static class Smoke
 {
