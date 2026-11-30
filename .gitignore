@@ -16,6 +16,8 @@ publish/
 *.suo
 *.userprefs
 *.DotSettings.user
+# 本地发布配置（含本机路径，不入库）
+*.pubxml
 
 # Local package inspection and test artifacts
 .packages/
