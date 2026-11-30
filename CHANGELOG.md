@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.2] - 2026-11-30
+
+包含 [0.3.1](#031---2026-11-30) 的全部内容。修复 Native AOT 版本启动带 `--tool` 时崩溃的问题。
+
+### 修复
+
+- 修复 Native AOT 版本一选工具就崩溃：侧边栏收藏与最近使用用反射方式读写 JSON，而 AOT 发布默认禁用反射序列化（`JsonSerializerIsReflectionEnabledByDefault=false`），`ToolPreferencesService.Save()` 会抛 `InvalidOperationException` 并且未被捕获。带 `--tool` 启动（右键菜单快速操作）和点击侧边栏任意工具都会触发，表现为进程直接退出（`0xc0000409`）。现改用源生成的 `ToolPreferencesJsonContext`，并把序列化异常降级为“本次不记录偏好”，不再影响启动。
+- 发布流程新增 CLI 启动自检：`eng/measure-desktop.ps1` 在测量启动时间后会额外用 `--tool optimize` 拉一次窗口，进程提前退出或窗口 45 秒内没出现就失败。此前的 AOT 任务只测普通启动，因此没能拦住 0.3.0/0.3.1 的这个崩溃。
+
 ## [0.3.1] - 2026-11-30
 
 包含 [0.3.0](#030---2026-11-30) 的全部功能。仅修复构建依赖问题，界面与行为无变化。
