@@ -13,7 +13,7 @@ powershell -File eng/publish-desktop.ps1
 1. 通过 `vswhere` 检测 Visual Studio C++ x64 工具链。
 2. 以 Native AOT 发布桌面程序（工具链缺失时改为自包含 CoreCLR 发布）。
 3. 三次启动桌面程序并测量主窗口创建耗时，统计 EXE、完整目录和 ZIP 体积，生成 JSON、Markdown 和不含 PDB 的 ZIP 包。
-4. 用刚发布的桌面程序做 CLI 自检（`eng/test-desktop-cli.ps1`）：29 个工具入口逐个拉起窗口，再用 `--auto` 真跑一遍「提取文本」和「TXT 转 PDF」，检验产物是否落盘。
+4. 用刚发布的桌面程序做 CLI 自检（`eng/test-desktop-cli.ps1`）：29 个工具入口逐个拉起窗口，用 `--auto` 真跑一遍「提取文本」和「TXT 转 PDF」，再用 `--self-test` 在进程内跑 11 项操作（压缩、转图片、裁剪、涂黑、水印、书签、提取文本、加解密、签名、验签）。
 5. 任一环节失败即返回非零退出码；`-SkipCliCheck` 可以只发布不验证。
 
 > 自检刻意跑在发布出来的程序上，而不是单独的测试工程：用户拿到的是这个二进制，
@@ -33,7 +33,7 @@ artifacts/metrics/win-x64-aot.md     可读指标摘要
 
 ## CI 验证
 
-工作流 `.github/workflows/desktop-aot.yml` 在 `main` 推送、相关 Pull Request 和手动触发时运行于 `windows-latest`。每次都会发布 Native AOT 桌面程序，然后执行三件事：三次窗口启动计时、29 个工具入口拉起、两条端到端操作（提取文本、TXT 转 PDF）。工具链缺失、AOT 编译失败、任何一次窗口启动超时或产物缺失都会使工作流失败，不会静默回退。
+工作流 `.github/workflows/desktop-aot.yml` 在 `main` 推送、相关 Pull Request 和手动触发时运行于 `windows-latest`。每次都会发布 Native AOT 桌面程序，然后执行三件事：三次窗口启动计时、29 个工具入口拉起、内建自检 11 项操作加两条端到端（提取文本、TXT 转 PDF）。工具链缺失、AOT 编译失败、任何一次窗口启动超时、自检失败或产物缺失都会使工作流失败，不会静默回退。
 
 全部检查都跑在刚发布的那个可执行文件上，耗时约一分钟，不再额外编译独立的测试工程。
 
