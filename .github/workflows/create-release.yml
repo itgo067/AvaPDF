@@ -54,18 +54,26 @@ jobs:
           pathlib.Path('/tmp/avapdf-release-notes.md').write_text(match.group(1).strip() + '\n', encoding='utf-8')
           PY
 
-      - name: Create release if needed
+      - name: Create or refresh release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
+          # CHANGELOG.md 是发布说明的唯一来源：Release 已存在时也要覆盖标题与描述，
+          # 否则修正过的文案（例如去掉指向旧版本的那句）永远进不到页面。
+          title="AvaPDF ${RELEASE_TAG#v}"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists; keeping its existing metadata."
+            echo "Release $RELEASE_TAG already exists; refreshing title and notes from CHANGELOG.md."
+            edit=(--title "$title" --notes-file /tmp/avapdf-release-notes.md)
+            if [[ "$RELEASE_TAG" == *-* ]]; then
+              edit+=(--prerelease)
+            fi
+            gh release edit "$RELEASE_TAG" "${edit[@]}"
             exit 0
           fi
 
-          args=(--target "$GITHUB_SHA" --notes-file /tmp/avapdf-release-notes.md --title "AvaPDF ${RELEASE_TAG#v}")
+          args=(--target "$GITHUB_SHA" --notes-file /tmp/avapdf-release-notes.md --title "$title")
           if [[ "$RELEASE_TAG" == *-* ]]; then
             args+=(--prerelease)
           fi
