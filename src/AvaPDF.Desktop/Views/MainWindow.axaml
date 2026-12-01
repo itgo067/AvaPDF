@@ -77,7 +77,7 @@
                      Foreground="{DynamicResource SemiColorText2}" Margin="6,0,0,10" />
           <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
             <StackPanel>
-              <u:NavMenu x:Name="ToolNavMenu" ItemsSource="{Binding ToolCategories}" SelectedItem="{Binding SelectedNavigationNode}"
+              <u:NavMenu ItemsSource="{Binding ToolCategories}" SelectedItem="{Binding SelectedNavigationNode}"
                          Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" />
               <TextBlock Text="没有匹配的工具，换个关键词试试。" IsVisible="{Binding !HasToolResults}"
                          FontSize="12" TextWrapping="Wrap" Margin="8,10,8,0" Foreground="{DynamicResource SemiColorText2}" />
