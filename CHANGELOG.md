@@ -1,11 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-03
 
-尚未发布。这里只累积无需单独发版的改动（发布流程、文档等），待下一次有代码变动时并入新版本章节，不占用独立版本号。
+### 新增
+
+- 「提取文本」现在会处理扫描件：没有文字层的页以 200 DPI 渲染后交给 OCR，识别过的页在 TXT 里标为 `===== 第 N 页（OCR） =====`；已有文字层的页仍按原样提取，不渲染也不调用 OCR。
+- OCR 识别用 PaddleOCR（PP-OCRv5 中英模型），在本机完成，不上传页面。一页密排 A4（约 24 行中英混排）实测 9–14 秒，首次识别还要 5 秒左右加载模型，之后在本次运行内复用；识别按批推理（batch 8），比逐行默认快约 4 倍。
+- OCR 运行时改为按需下载：Paddle 推理原生库与模型解压后约 340 MB，内置会让 ZIP 从 48 MB 涨到 150 MB 以上，因此在「提取文本」里点一次「下载 OCR 组件」（约 120 MB），存到 `%LOCALAPPDATA%\AvaPDF\ocr`，按清单逐个文件校验 SHA-256 后解包。组件缺失或下载失败只会逐页警告，文字层提取照常完成。
 
 ### 改进
 
+- OCR 引擎与模型懒加载：不遇到扫描页就不碰原生库，启动耗时和普通提取速度都没有变化。
+- 识别改成 batch 8（Paddle 默认逐行）：一页 24 行 A4 从 39.7 秒降到 9.5 秒，结果字符数不变。渲染 DPI 保持 200，因为降到 120–150 既不省时间也换不来好处。
+- 扫描页渲染加了单页像素预算（约 9 MP，相当于 A3@200 DPI）：A2 以上的页面自动降 DPI，避免一张大图把峰值内存抬高一个量级。
+- 新增可选的性能测量（`OcrThroughputTests`，需要 `AVAPDF_OCR_COMPONENT`）与 `docs/BENCHMARKS.md` 的 OCR 章节：记录单页/多页耗时、工作集峰值与批处理对比，方便以后回归。
+- 结果说明现在会如实报出扫描页数量：没装组件时说「未做 OCR」，装了则报识别页数与失败页，不再只给一句「扫描件需要 OCR」。
 - Release 流程：当同名 Release 已存在时，改用 `gh release edit` 拿 `CHANGELOG.md` 覆盖标题与描述，而不是直接跳过。之前修正过的发布说明永远进不了页面（0.3.2 页面就仍带着已删除的旧句子）。资产上传本来就带 `--clobber`，重跑不会留下重复文件。
 - `CHANGELOG.md` 各版本不再写「包含上一版本的全部功能」这类开头。那段文字会被原样拷到 GitHub Release，而页面上没有上一版本的锚点，链接是断的，信息也是冗余的。
 - 清理 `MainWindow` 代码后置里两个已搬到设置页的处理方法（`OnAboutClick`、`OnSaveProxyClick`），它们已无对应控件引用。
@@ -14,6 +23,13 @@
 
 - `docs/VERSIONING.md` 补上版本章节的写作约定，并说明重跑同一标签会刷新描述同时重打一次包。
 - `docs/PUBLISHING.md` 的 Release 章节同步覆盖语义。
+- `docs/USAGE.md` 与 `docs/BENCHMARKS.md` 补上扫描件 OCR 的用法边界与实测数据（耗时、工作集峰值、批处理对比）。
+
+### 构建
+
+- 新增 `eng/ocr-component` 打包工具与 `eng/build-ocr-component.ps1`，产出 `AvaPDF-ocr-win-x64-v1.zip`（原生库 + 模型 + SHA-256 清单），由 Windows Release 工作流随发布资产上传。改原生库或模型时必须同步调大 `PdfOcrComponent.Version`，否则安装器会拒绝旧清单。
+- CI 现在会先打包 OCR 组件，再用它跑一遍真实 OCR 测试（`AVAPDF_OCR_COMPONENT` 环境变量），这样模型资源名、原生库集合和 PaddleSharp 调用出错会在 PR 阶段暴露。
+- Native AOT 发布把 `IL3000` 加入 `WarningsNotAsErrors`。可选 OCR 组件引入的 OpenCvSharp 会被裁剪分析扫到，它的 `Assembly.Location` 探测在 AOT 下必然为空；我们按目录加载原生库，不依赖这个路径。
 
 ## [0.3.2] - 2026-11-30
 

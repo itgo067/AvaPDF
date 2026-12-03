@@ -33,3 +33,29 @@
 ```powershell
 powershell -File eng/publish-desktop.ps1 -RequireAot
 ```
+
+## 扫描件 OCR（可选组件）
+
+记录日期：2026-12-03。环境：Windows 10.0.26300、12 核、.NET 10.0.15、CoreCLR Release、PaddleOCR 3.3.1（PP-OCRv5 mobile 中英模型）、组件 v1。样本是合成的 A4 扫描页：整页渲染成图片，24 行中英混排，没有文字层（`AVAPDF_OCR_PAGES` 可改页数）。
+
+| 场景 | 耗时 | 工作集峰值 |
+| --- | ---: | ---: |
+| 单页 200 DPI，识别不做批处理（每行一次） | 39.7 s | — |
+| 单页 200 DPI，识别 batch 8 | 9.5 s | 726 MB |
+| 单页 150 DPI，识别 batch 8 | 9.3 s | 690 MB |
+| 单页 120 DPI，识别 batch 8 | 9.4 s | 687 MB |
+| 单页 300 DPI，识别 batch 8 | 14.4 s | — |
+| 8 页 200 DPI，整份「提取文本」 | 109 s（含首次模型加载约 5 s，每页 13.7 s） | 1343 MB |
+
+结论：
+
+- 瓶颈在**逐行识别**，不在渲染或检测：检测只占约 1.5 s，把 DPI 从 200 降到 120 几乎不省时间，而把识别改成 batch 8 快了约 4 倍。因此引擎固定用 batch 8，DPI 保持 200（照顾小字号印刷体）。
+- 内存随页数增长有限（单页 0.7 GB → 8 页 1.3 GB），没有逐页泄漏；但原生侧会保留峰值，所以渲染按页进行，并且给单页设了约 9 MP（A3@200 DPI）的像素预算，更大的页面自动降 DPI 而不是整页硬渲染。
+- 300 DPI 比 200 DPI 慢 50%，识别结果没有可观测提升。
+
+复现方式（组件包由 `eng/build-ocr-component.ps1` 产出）：
+
+```powershell
+$env:AVAPDF_OCR_COMPONENT = "$PWD\artifacts\ocr\AvaPDF-ocr-win-x64-v1.zip"
+dotnet test tests/AvaPDF.Tests/AvaPDF.Tests.csproj -c Release --filter "FullyQualifiedName~OcrThroughputTests" --logger "console;verbosity=detailed"
+```
