@@ -5,6 +5,7 @@
     <Project Path="src/AvaPDF.Desktop/AvaPDF.Desktop.csproj" />
     <Project Path="src/AvaPDF.Domain/AvaPDF.Domain.csproj" />
     <Project Path="src/AvaPDF.Images.Skia/AvaPDF.Images.Skia.csproj" />
+    <Project Path="src/AvaPDF.Ocr.PaddleSharp/AvaPDF.Ocr.PaddleSharp.csproj" />
     <Project Path="src/AvaPDF.Pdf.OfficeIMO/AvaPDF.Pdf.OfficeIMO.csproj" />
     <Project Path="src/AvaPDF.Signing.OfficeIMO/AvaPDF.Signing.OfficeIMO.csproj" />
   </Folder>

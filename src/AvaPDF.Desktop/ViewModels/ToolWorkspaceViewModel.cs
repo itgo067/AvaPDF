@@ -19,6 +19,7 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     private readonly IPdfFormInspector? _formInspector;
     private readonly IPdfBookmarkInspector? _bookmarkInspector;
     private readonly IPdfSignatureInspector? _signatureInspector;
+    private readonly IPdfOcrComponentInstaller? _ocrComponent;
     private CancellationTokenSource? _cancellation;
 
     [ObservableProperty]
@@ -70,6 +71,24 @@ public partial class ToolWorkspaceViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _showPageRanges;
+
+    [ObservableProperty]
+    private bool _showOcrComponent;
+
+    [ObservableProperty]
+    private string _ocrComponentStatus = string.Empty;
+
+    [ObservableProperty]
+    private string _ocrDownloadButtonText = "下载 OCR 组件";
+
+    [ObservableProperty]
+    private bool _canDownloadOcrComponent;
+
+    [ObservableProperty]
+    private bool _isOcrComponentBusy;
+
+    [ObservableProperty]
+    private string _ocrDownloadStatus = string.Empty;
 
     [ObservableProperty]
     private bool _showPageOrder;
@@ -341,7 +360,8 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         IPdfRotationInspector? rotationInspector = null,
         IPdfFormInspector? formInspector = null,
         IPdfBookmarkInspector? bookmarkInspector = null,
-        IPdfSignatureInspector? signatureInspector = null)
+        IPdfSignatureInspector? signatureInspector = null,
+        IPdfOcrComponentInstaller? ocrComponent = null)
     {
         _jobs = jobs;
         _dialogs = dialogs;
@@ -350,6 +370,7 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         _formInspector = formInspector;
         _bookmarkInspector = bookmarkInspector;
         _signatureInspector = signatureInspector;
+        _ocrComponent = ocrComponent;
         _selectedSplitMode = SplitModes[0];
         _selectedOptimization = OptimizationLevels[0];
         Files.CollectionChanged += OnFilesChanged;
@@ -489,6 +510,11 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         ShowDecryptionOptions = tool.Kind == PdfOperationKind.Decrypt;
         ShowMetadataOptions = tool.Kind == PdfOperationKind.UpdateMetadata;
         ShowPageOrder = tool.Kind == PdfOperationKind.Reorder;
+        ShowOcrComponent = tool.Kind == PdfOperationKind.ExtractText;
+        if (ShowOcrComponent)
+        {
+            RefreshOcrComponentStatus();
+        }
         ShowPageRanges = tool.Kind is PdfOperationKind.Extract or PdfOperationKind.Delete
             or PdfOperationKind.Rotate or PdfOperationKind.ExtractText or PdfOperationKind.Watermark
             or PdfOperationKind.PdfToImage or PdfOperationKind.ExtractImages
@@ -871,6 +897,59 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         {
             StatusMessage = "正在取消任务…";
             _cancellation.Cancel();
+        }
+    }
+
+    /// <summary>
+    /// 下载可选的 OCR 组件。放在工具里而不是设置页：只有需要读扫描件的人才会看到这 120 MB。
+    /// </summary>
+    [RelayCommand]
+    private async Task DownloadOcrComponentAsync()
+    {
+        if (_ocrComponent is null || IsOcrComponentBusy || IsRunning)
+        {
+            return;
+        }
+
+        IsOcrComponentBusy = true;
+        ErrorMessage = string.Empty;
+        OcrDownloadStatus = "正在准备下载…";
+        RefreshOcrComponentStatus();
+        try
+        {
+            var progress = new Progress<PdfOcrComponentProgress>(update => OcrDownloadStatus = update.Message);
+            await Task.Run(() => _ocrComponent.InstallAsync(progress, CancellationToken.None));
+            OcrDownloadStatus = string.Empty;
+            StatusMessage = "OCR 组件已就绪，重新运行即可识别扫描页。";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            OcrDownloadStatus = $"下载失败：{exception.Message}";
+            ErrorMessage = OcrDownloadStatus;
+        }
+        finally
+        {
+            IsOcrComponentBusy = false;
+            RefreshOcrComponentStatus();
+        }
+    }
+
+    private void RefreshOcrComponentStatus()
+    {
+        if (_ocrComponent is null)
+        {
+            OcrComponentStatus = "当前版本没有提供 OCR 组件。";
+            CanDownloadOcrComponent = false;
+            return;
+        }
+
+        var status = _ocrComponent.GetStatus();
+        OcrComponentStatus = status.Description;
+        CanDownloadOcrComponent = status.State == PdfOcrComponentState.Missing && !IsOcrComponentBusy;
+        if (status.DownloadBytes > 0)
+        {
+            var megabytes = Math.Max(1, status.DownloadBytes / (1024 * 1024));
+            OcrDownloadButtonText = $"下载 OCR 组件（约 {megabytes} MB）";
         }
     }
 

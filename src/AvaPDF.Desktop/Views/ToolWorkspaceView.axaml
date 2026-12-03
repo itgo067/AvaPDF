@@ -158,6 +158,18 @@
           </StackPanel>
         </Border>
 
+        <Border Classes="card" Padding="20" IsVisible="{Binding ShowOcrComponent}">
+          <StackPanel Spacing="10">
+            <TextBlock Text="03  扫描件 OCR" Classes="section" />
+            <TextBlock Text="{Binding OcrComponentStatus}" Classes="caption" TextWrapping="Wrap" />
+            <Button Content="{Binding OcrDownloadButtonText}" Classes="secondary" HorizontalAlignment="Left"
+                    Command="{Binding DownloadOcrComponentCommand}" IsVisible="{Binding CanDownloadOcrComponent}" />
+            <ProgressBar IsIndeterminate="True" Height="5" CornerRadius="3" IsVisible="{Binding IsOcrComponentBusy}" />
+            <TextBlock Text="{Binding OcrDownloadStatus}" Classes="caption" TextWrapping="Wrap" IsVisible="{Binding IsOcrComponentBusy}" />
+            <TextBlock Text="只有没有文字层的页才会走 OCR，已有文字层的页照原样提取；识别出的页会在 TXT 里标上“（OCR）”。" Classes="caption" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
         <Border Classes="card" Padding="20" IsVisible="{Binding ShowPageOrder}">
           <StackPanel Spacing="10">
             <TextBlock Text="02  新的页面顺序" Classes="section" />

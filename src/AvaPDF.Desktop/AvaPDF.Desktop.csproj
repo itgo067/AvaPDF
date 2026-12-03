@@ -13,6 +13,7 @@
     <ProjectReference Include="../AvaPDF.Application/AvaPDF.Application.csproj" />
     <ProjectReference Include="../AvaPDF.Converters.OfficeIMO/AvaPDF.Converters.OfficeIMO.csproj" />
     <ProjectReference Include="../AvaPDF.Images.Skia/AvaPDF.Images.Skia.csproj" />
+    <ProjectReference Include="../AvaPDF.Ocr.PaddleSharp/AvaPDF.Ocr.PaddleSharp.csproj" />
     <ProjectReference Include="../AvaPDF.Pdf.OfficeIMO/AvaPDF.Pdf.OfficeIMO.csproj" />
     <ProjectReference Include="../AvaPDF.Signing.OfficeIMO/AvaPDF.Signing.OfficeIMO.csproj" />
     <PackageReference Include="Avalonia.Desktop" />

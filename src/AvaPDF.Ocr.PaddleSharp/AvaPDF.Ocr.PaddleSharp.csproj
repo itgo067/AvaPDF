@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>AvaPDF.Ocr.PaddleSharp</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AvaPDF.Application/AvaPDF.Application.csproj" />
+    <!-- 只有托管绑定：Paddle 推理原生库与 OCR 模型作为可选组件在首次使用时下载，
+         不放进入安装包（约 340 MB）。组件由 eng/build-ocr-component.ps1 产出。 -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Sdcb.PaddleOCR" />
+    <PackageReference Include="Sdcb.PaddleInference" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AvaPDF.Tests" />
+  </ItemGroup>
+</Project>

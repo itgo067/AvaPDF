@@ -4,6 +4,7 @@ using AvaPDF.Desktop.Services;
 using AvaPDF.Desktop.ViewModels;
 using AvaPDF.Desktop.Views;
 using AvaPDF.Images.Skia;
+using AvaPDF.Ocr.PaddleSharp;
 using AvaPDF.Signing.OfficeIMO;
 using AvaPDF.Pdf.OfficeIMO;
 using Avalonia;
@@ -139,6 +140,12 @@ public sealed partial class App : Avalonia.Application
         services.AddOfficeImoDocumentConverters();
         services.AddSkiaPdfImages();
         services.AddX509PdfSigning();
+        // OCR 运行时体积很大（原生库 + 模型约 340 MB），作为可选组件在首次使用时下载。
+        services.AddPaddleSharpPdfOcr(options =>
+        {
+            options.DownloadUrl = $"{AppInfo.GitHubUrl}/releases/latest/download/{PdfOcrComponent.ArchiveFileName}";
+            options.HttpHandlerFactory = () => new ProxySettingsService().CreateHandler();
+        });
         services.AddSingleton<IFileDialogService, FileDialogService>();
         services.AddSingleton<IShellService, ShellService>();
         services.AddSingleton<IThemeService, ThemeService>();
