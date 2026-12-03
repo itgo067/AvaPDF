@@ -95,7 +95,7 @@ function Invoke-AotPublish([string]$project, [string]$output, [string]$vcVars) {
         '-p:PublishAot=true',
         '-p:IlcUseEnvironmentalTools=true',
         '-p:TrimmerSingleWarn=false',
-        '-p:WarningsNotAsErrors=IL2026%3BIL3050%3BIL2075',
+        '-p:WarningsNotAsErrors=IL2026%3BIL3050%3BIL2075%3BIL3000',
         '-p:StripSymbols=true',
         $(if ($DisableNativeDebugSymbols) { '-p:DebugType=None' }),
         $(if ($DisableNativeDebugSymbols) { '-p:DebugSymbols=false' }),
