@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+尚未发布。这里只累积无需单独发版的改动（发布流程、文档等），待下一次有代码变动时并入新版本章节，不占用独立版本号。
+
+### 文档
+
+- 新增 `docs/WEB_HOST_RESEARCH.md`：Blazor Server 作为 Web 宿主的可行性调研。包含官方约束（SignalR 32 KB 消息上限、`OpenReadStream` 默认 500 KB、粘性会话、Blazor Server 不支持 Native AOT）、推荐架构（薄 UI + 上传/下载端点 + 有界工作队列）、按 OCR 实测数据算出的并发容量、需要改动的现有代码、风险清单与 1–2 天验证计划。
+- `docs/ARCHITECTURE.md` 的「后续 Web 宿主」改为已定方向与具体约束，`README` 与 `docs/LINUX_PACKAGING.md` 的 Linux 说明指向该调研。
+
 ## [0.4.2] - 2026-12-04
 
 ### 改变

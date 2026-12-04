@@ -58,14 +58,16 @@ PDF 工作通过 `Task.Run` 移出 UI 线程，并传递取消令牌与进度。
 
 ## 后续 Web 宿主
 
+已选定方向：**Blazor Server（ASP.NET Core + Interactive Server）**，形态是「薄 UI + 独立上传/下载端点 + 有界后台工作队列」。完整的可行性调研、官方约束（SignalR 消息上限、文件上传默认 500 KB 上限、粘性会话、Native AOT 不支持）、容量估算与验证计划见 [WEB_HOST_RESEARCH.md](WEB_HOST_RESEARCH.md)。
+
 建议新增 `AvaPDF.Web`，只引用 Application 与 OfficeIMO 适配项目：
 
-1. 将 `IFormFile.OpenReadStream()` 包装为 `IPdfSource`，并在 Web 边界设置上传大小和请求超时限制。
-2. 单文件下载可用临时文件实现 `IPdfOutputTarget`，完成后以 `FileStreamResult` 返回；多文件结果可写入 ZIP。
-3. Controller / Minimal API 只负责 HTTP 模型映射，构造现有请求并调用 `PdfJobService`。
-4. 若需要异步任务，将请求参数持久化到任务表，由 Worker 调用同一应用入口；不要在大文件场景把 PDF 转成 Base64 放入队列。
+1. 上传端点将 `IBrowserFile.OpenReadStream(maxAllowedSize)` 或 `IFormFile.OpenReadStream()` 包成 `IPdfSource`，直接落盘，不读进内存；
+2. 输出用 `JobOutputTarget` 写到 `jobs/{id}/out/`，由下载端点按令牌返回，不把字节穿过电路；
+3. UI 组件只选参数与看进度，任务进有界队列由 worker 调 `PdfJobService`，断线不杀任务；
+4. 任务、进度、结果拆成 `IJobQueue` / `IJobStore` / `IResultStore` 三个接口，先做进程内实现，以后换成 Redis/共享存储不动应用层。
 
-Web 边界还应增加身份认证、上传配额、临时文件清理、并发限制、病毒扫描和可观测性，这些不属于桌面 MVP。
+Web 边界还应增加身份认证、上传配额、临时文件清理、并发限制、病毒扫描和可观测性，这些不属于桌面 MVP。OCR 在服务端需要 linux-x64 组件与 CJK 字体，并发按内存而不是在线人数估算。
 
 ## 大型文件与后续优化
 
