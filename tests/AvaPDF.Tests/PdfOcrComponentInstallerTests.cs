@@ -22,9 +22,18 @@ public sealed class PdfOcrComponentInstallerTests
     public PdfOcrComponentInstallerTests(ITestOutputHelper output) => _output = output;
 
     [Fact]
+    public void Component_names_are_per_runtime()
+    {
+        Assert.Equal("AvaPDF-ocr-win-x64-v1.zip", AvaPDF.Ocr.PaddleSharp.PdfOcrComponent.ArchiveFileNameFor("win-x64"));
+        Assert.Equal("AvaPDF-ocr-linux-x64-v1.zip", AvaPDF.Ocr.PaddleSharp.PdfOcrComponent.ArchiveFileNameFor("linux-x64"));
+        Assert.True(AvaPDF.Ocr.PaddleSharp.PdfOcrComponent.IsPublishedRuntime("linux-x64"));
+        Assert.False(AvaPDF.Ocr.PaddleSharp.PdfOcrComponent.IsPublishedRuntime("osx-arm64"));
+    }
+
+    [Fact]
     public async Task Installs_from_a_local_archive()
     {
-        if (SkipWhenNotWindowsX64())
+        if (SkipWhenPlatformHasNoComponent())
         {
             return;
         }
@@ -46,7 +55,7 @@ public sealed class PdfOcrComponentInstallerTests
     [Fact]
     public async Task Installs_from_the_archive_bundled_with_the_full_installer_without_network()
     {
-        if (SkipWhenNotWindowsX64())
+        if (SkipWhenPlatformHasNoComponent())
         {
             return;
         }
@@ -73,7 +82,7 @@ public sealed class PdfOcrComponentInstallerTests
     [Fact]
     public async Task Rejects_an_archive_whose_file_does_not_match_the_manifest()
     {
-        if (SkipWhenNotWindowsX64())
+        if (SkipWhenPlatformHasNoComponent())
         {
             return;
         }
@@ -93,7 +102,7 @@ public sealed class PdfOcrComponentInstallerTests
     [Fact]
     public async Task Rejects_an_archive_from_another_component_version()
     {
-        if (SkipWhenNotWindowsX64())
+        if (SkipWhenPlatformHasNoComponent())
         {
             return;
         }
@@ -111,7 +120,7 @@ public sealed class PdfOcrComponentInstallerTests
     [Fact]
     public async Task Reports_a_missing_archive_instead_of_silently_doing_nothing()
     {
-        if (SkipWhenNotWindowsX64())
+        if (SkipWhenPlatformHasNoComponent())
         {
             return;
         }
@@ -125,17 +134,15 @@ public sealed class PdfOcrComponentInstallerTests
         Assert.Contains("找不到", failure.Message);
     }
 
-    /// <summary>OCR 组件目前只有 win-x64 版，其它平台（包括 Linux CI）跳过这些用例。</summary>
-    private bool SkipWhenNotWindowsX64()
+    /// <summary>组件只对已发布运行时（win-x64 / linux-x64）可用，其它平台跳过安装用例。</summary>
+    private bool SkipWhenPlatformHasNoComponent()
     {
-        if (OperatingSystem.IsWindows()
-            && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture
-                == System.Runtime.InteropServices.Architecture.X64)
+        if (AvaPDF.Ocr.PaddleSharp.PdfOcrComponent.IsPublishedRuntime(AvaPDF.Ocr.PaddleSharp.PdfOcrComponent.Runtime))
         {
             return false;
         }
 
-        _output.WriteLine("OCR 组件目前只发布 win-x64，跳过平台相关的安装测试。");
+        _output.WriteLine($"当前平台（{AvaPDF.Ocr.PaddleSharp.PdfOcrComponent.Runtime}）没有 OCR 组件，跳过安装测试。");
         return true;
     }
 

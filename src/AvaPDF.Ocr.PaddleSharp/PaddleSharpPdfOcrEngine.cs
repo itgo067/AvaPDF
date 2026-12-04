@@ -86,7 +86,11 @@ public sealed class PaddleSharpPdfOcrEngine : IPdfOcrEngine, IDisposable
         }
         catch (Exception exception) when (IsRuntimeFailure(exception))
         {
-            throw new PdfOcrUnavailableException($"OCR 组件无法启动：{exception.Message}", exception);
+            // Linux 上最常见的是系统缺少 libgomp1（Paddle 主库的依赖），提示得具体一点。
+            var hint = exception.Message.Contains("libgomp", StringComparison.OrdinalIgnoreCase)
+                ? "（系统缺少 libgomp1：Debian/Ubuntu 可执行 apt install libgomp1；本仓库镜像已内置）"
+                : string.Empty;
+            throw new PdfOcrUnavailableException($"OCR 组件无法启动：{exception.Message}{hint}", exception);
         }
     }
 

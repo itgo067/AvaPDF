@@ -350,9 +350,7 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
     }
 
     internal static bool IsSupportedPlatform() =>
-        OperatingSystem.IsWindows()
-        && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture
-            == System.Runtime.InteropServices.Architecture.X64;
+        PdfOcrComponent.IsPublishedRuntime(PdfOcrComponent.Runtime);
 
     private static string RunningPlatform() =>
         $"{System.Runtime.InteropServices.RuntimeInformation.OSDescription} "

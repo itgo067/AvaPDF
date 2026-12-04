@@ -9,13 +9,35 @@ public static class PdfOcrComponent
     /// </summary>
     public const string Version = "1";
 
-    /// <summary>The only runtime published so far; the desktop asks for it before downloading.</summary>
-    public const string Runtime = "win-x64";
+    /// <summary>The runtime this process can use; components are published per runtime.</summary>
+    public static string Runtime { get; } = DetectRuntime();
 
     /// <summary>Approximate download size, measured from the published archive; shown before downloading.</summary>
     public const long DownloadBytes = 120L * 1024 * 1024;
 
-    public static string ArchiveFileName { get; } = $"AvaPDF-ocr-win-x64-v{Version}.zip";
+    public static string ArchiveFileName => ArchiveFileNameFor(Runtime);
+
+    /// <summary>Archive name for a specific runtime, so the packer can label a cross-built archive.</summary>
+    public static string ArchiveFileNameFor(string runtime) => $"AvaPDF-ocr-{runtime}-v{Version}.zip";
+
+    /// <summary>Win-x64 and linux-x64 are published; anything else reports the component as unsupported.</summary>
+    public static bool IsPublishedRuntime(string runtime) => runtime is "win-x64" or "linux-x64";
+
+    private static string DetectRuntime()
+    {
+        var architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
+        if (architecture != System.Runtime.InteropServices.Architecture.X64)
+        {
+            return "unsupported";
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return "win-x64";
+        }
+
+        return OperatingSystem.IsLinux() ? "linux-x64" : "unsupported";
+    }
 
     /// <summary>Archive entry that lists every file with its SHA-256.</summary>
     public const string ManifestFileName = "manifest.json";

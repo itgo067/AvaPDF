@@ -5,15 +5,19 @@ using System.Text.Json;
 using AvaPDF.Ocr.PaddleSharp;
 
 // 产出可选 OCR 组件压缩包：原生库 + PP-OCRv5 模型 + 带 SHA-256 的清单。
-// 应用只下载这个包，不把它编进安装包（约 320 MB）。
+// 用法：OcrComponentPack <输出目录> [win-x64|linux-x64]
+// 应用只下载这个包，不把它编进安装包（解压后约 340 MB / Linux 约 620 MB）。
 
-if (!OperatingSystem.IsWindows())
+var skipArchive = args.Contains("--skip-archive");
+var positional = args.Where(arg => !arg.StartsWith("--", StringComparison.Ordinal)).ToArray();
+var outputDirectory = Path.GetFullPath(positional.Length > 0 ? positional[0] : "artifacts/ocr");
+var runtime = positional.Length > 1 ? positional[1] : PdfOcrComponent.Runtime;
+if (!PdfOcrComponent.IsPublishedRuntime(runtime))
 {
-    Console.Error.WriteLine("OCR 组件目前只提供 win-x64 版本。");
+    Console.Error.WriteLine($"不支持的运行时：{runtime}。可选 win-x64 或 linux-x64。");
     return 1;
 }
 
-var outputDirectory = Path.GetFullPath(args.Length > 0 ? args[0] : "artifacts/ocr");
 var staging = Path.Combine(outputDirectory, "component");
 if (Directory.Exists(staging))
 {
@@ -23,19 +27,37 @@ if (Directory.Exists(staging))
 Directory.CreateDirectory(staging);
 
 // PaddleInferenceLibLoader 会预加载这些依赖；onnxruntime 与 paddle2onnx 在 paddle_inference_c
-// 的导入表里，缺了它们主库就加载不了。
-var natives = new[]
+// 的导入表里，缺了它们主库就加载不了。文件名按运行时不同。
+string[] natives = runtime switch
 {
-    "paddle_inference_c.dll",
-    "mklml.dll",
-    "mkldnn.dll",
-    "phi.dll",
-    "common.dll",
-    "libiomp5md.dll",
-    "onnxruntime.dll",
-    "onnxruntime_providers_shared.dll",
-    "paddle2onnx.dll",
-    "OpenCvSharpExtern.dll"
+    "win-x64" =>
+    [
+        "paddle_inference_c.dll",
+        "mklml.dll",
+        "mkldnn.dll",
+        "phi.dll",
+        "common.dll",
+        "libiomp5md.dll",
+        "onnxruntime.dll",
+        "onnxruntime_providers_shared.dll",
+        "paddle2onnx.dll",
+        "OpenCvSharpExtern.dll"
+    ],
+    _ =>
+    [
+        "libpaddle_inference_c.so",
+        "libmklml_intel.so",
+        "libiomp5.so",
+        "libdnnl.so.3",
+        "libphi.so",
+        "libphi_core.so",
+        "libcommon.so",
+        "libonnxruntime.so.1.11.1",
+        "libonnxruntime.so",
+        "libpaddle2onnx.so.1.0.0rc2",
+        "libpaddle2onnx.so",
+        "libOpenCvSharpExtern.so"
+    ]
 };
 
 var nativeTarget = Path.Combine(staging, "native");
@@ -45,7 +67,7 @@ foreach (var native in natives)
     var source = Path.Combine(AppContext.BaseDirectory, native);
     if (!File.Exists(source))
     {
-        Console.Error.WriteLine($"缺少原生库 {native}；请用带 -r win-x64 的发布输出运行本工具。");
+        Console.Error.WriteLine($"缺少原生库 {native}；请用带 -r {runtime} 的发布输出运行本工具。");
         return 1;
     }
 
@@ -73,7 +95,7 @@ var manifest = new Dictionary<string, object>
 {
     ["component"] = "ocr",
     ["version"] = PdfOcrComponent.Version,
-    ["runtime"] = PdfOcrComponent.Runtime,
+    ["runtime"] = runtime,
     ["files"] = files
 };
 File.WriteAllText(
@@ -81,8 +103,18 @@ File.WriteAllText(
     JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }),
     new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
+Console.WriteLine($"运行时：{runtime}");
+Console.WriteLine($"组件目录：{staging}");
+Console.WriteLine($"文件数量：{files.Count}");
+
+if (skipArchive)
+{
+    // 容器构建只想要目录，不需要再打一份 180 MB 的 zip。
+    return 0;
+}
+
 Directory.CreateDirectory(outputDirectory);
-var archivePath = Path.Combine(outputDirectory, PdfOcrComponent.ArchiveFileName);
+var archivePath = Path.Combine(outputDirectory, PdfOcrComponent.ArchiveFileNameFor(runtime));
 if (File.Exists(archivePath))
 {
     File.Delete(archivePath);
@@ -91,8 +123,6 @@ if (File.Exists(archivePath))
 ZipFile.CreateFromDirectory(staging, archivePath, CompressionLevel.SmallestSize, includeBaseDirectory: false);
 
 var archive = new FileInfo(archivePath);
-Console.WriteLine($"组件目录：{staging}");
-Console.WriteLine($"文件数量：{files.Count}");
 Console.WriteLine($"压缩包：{archive.FullName}");
 Console.WriteLine($"体积：{archive.Length / (1024.0 * 1024.0):F1} MB");
 Console.WriteLine($"SHA-256：{HashToString(archivePath)}");
