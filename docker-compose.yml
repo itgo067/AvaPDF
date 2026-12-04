@@ -1,0 +1,21 @@
+# 本机/自托管用：docker compose up --build
+# 镜像自带 OCR 组件，扫描件开箱即可识别；上传与结果都落在 avapdf-data 卷里。
+services:
+  avapdf:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: avapdf-web:dev
+    ports:
+      - "8080:8080"
+    environment:
+      # 并发决定同时能跑几个 PDF 任务；OCR 单页峰值约 0.7–1.4 GB，按机器内存往下调。
+      AvaPDF__MaxConcurrentJobs: "2"
+      AvaPDF__MaxUploadBytes: "209715200"
+      AvaPDF__Retention: "02:00:00"
+    volumes:
+      - avapdf-data:/data
+    restart: unless-stopped
+
+volumes:
+  avapdf-data:

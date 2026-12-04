@@ -1,0 +1,15 @@
+# 构建上下文只需要源码；其余目录会显著拖慢 docker build 的上下文传输。
+.git
+.vs
+.idea
+artifacts
+.packages
+**/bin
+**/obj
+**/node_modules
+tests
+docs
+eng/ocr-component/bin
+eng/ocr-component/obj
+*.user
+*.suo
