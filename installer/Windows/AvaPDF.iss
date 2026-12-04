@@ -37,6 +37,10 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 
 [Files]
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.pdb"
+; 完整版安装包额外带上可选 OCR 组件（约 120 MB），用户不用联网就能开启扫描件识别。
+#ifdef OcrArchive
+Source: "{#OcrArchive}"; DestDir: "{app}\ocr"; Flags: ignoreversion
+#endif
 
 [Icons]
 Name: "{group}\AvaPDF"; Filename: "{app}\AvaPDF.Desktop.exe"; WorkingDir: "{app}"

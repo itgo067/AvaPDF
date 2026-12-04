@@ -41,6 +41,7 @@ OfficeIMO 的加载方法会快照输入，因此输入流在加载后即可释�
 `AvaPDF.Ocr.PaddleSharp` 实现 `IPdfOcrEngine`，通过 `AddPaddleSharpPdfOcr()` 注册。应用只引用托管绑定（约 1 MB），Paddle 推理原生库与 PP-OCRv5 模型不打进安装包，而是由 `eng/build-ocr-component.ps1` 打成 `AvaPDF-ocr-win-x64-v<版本>.zip` 作为 Release 资产发布，首次使用时由 `IPdfOcrComponentInstaller` 下载、按清单逐个文件校验 SHA-256 后解包到用户目录。
 
 - 引擎与模型懒加载：不遇到扫描页就不会碰原生库，启动耗时与安装包体积不受影响。
+- 完整版安装包把组件压缩包放在 `{app}\ocr`，`PdfOcrOptions.BundledArchivePath` 指向它；`InstallAsync` 优先用本地副本，不先联网。没有副本才退回下载，用户也可以用「从文件安装」手动导入。
 - 解包后的原生库目录通过 `SetDllDirectory` + `PATH` 加入搜索路径；已用 Native AOT 发布物验证过可加载。
 - 组件版本号写在 `PdfOcrComponent`，改原生库或模型必须一起升版本，安装器会拒绝版本不符的包。
 - `ExtractTextPdfHandler` 只对没有文字层的页渲染并调用引擎；OCR 不可用时降级为逐页警告，不影响文字层提取。

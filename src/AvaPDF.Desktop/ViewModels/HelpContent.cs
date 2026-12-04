@@ -35,7 +35,7 @@ public static class HelpContent
         [PdfOperationKind.Optimize] = "无损优化，只清理重复流与结构；扫描件通常压不动，请改用「压缩 PDF」。",
         [PdfOperationKind.Compress] = "图片版重建压得最狠但会丢文字层；原地替换保留文字，但裁剪或结构化内容里的图片会被跳过。结果没变小会退回原文件。",
         [PdfOperationKind.ImagesToPdf] = "按列表顺序每张图生成一页，支持 JPG、PNG、BMP、WEBP、SVG。",
-        [PdfOperationKind.ExtractText] = "先提取文字层；没有文字层的页才会走 OCR，需要先下载约 120 MB 的 OCR 组件（只识别中英文字符）。",
+        [PdfOperationKind.ExtractText] = "先提取文字层；没有文字层的页才会走 OCR。完整版安装包已自带组件，精简版需要下载或用「从文件安装」导入（只识别中英文字符）。",
         [PdfOperationKind.PdfToImage] = "屏幕阅读 150 DPI 就够，印刷选 300 DPI；JPEG 体积小、PNG 无损。",
         [PdfOperationKind.ExtractImages] = "按原格式导出，同一张图被多页引用只导一次；传真、JBIG2 这类无法落盘的格式会跳过并计数。",
         [PdfOperationKind.WordToPdf] = "使用原生文档结构转换，复杂排版可能与 Word 里略有差异，请留意转换警告。",
@@ -62,7 +62,7 @@ public static class HelpContent
         new("数字签名 ≠ 图片贴章", "水印与印章图只是外观；真正的数字签名要用「数字签名」工具，且签名之后再改文件会让验证失效。"),
         new("涂黑脱敏要先确认", "命中所在的整行会被涂掉；工具会在写出前自动复核，若提示未通过请人工检查产物后再外发。"),
         new("压缩与裁剪的边界", "压缩是有损的（图片版重建会丢文字层）；裁剪只改变可见区域，不删除页面内容。"),
-        new("OCR 是可选组件", "扫描件识别需要 PaddleOCR 运行时与模型（约 120 MB），首次在「提取文本」里手动下载；下载后仍全部在本机识别。")
+        new("OCR 是可选组件", "扫描件识别需要 PaddleOCR 运行时与模型（约 120 MB）：完整版安装包已带上，精简版首次使用时下载，或用「从文件安装」导入压缩包；识别全部在本机完成。")
     ];
 
     public static IReadOnlyList<HelpGroup> Groups { get; } = PdfToolSearch

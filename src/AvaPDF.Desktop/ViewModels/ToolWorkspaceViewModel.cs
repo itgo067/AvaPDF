@@ -85,6 +85,9 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     private bool _canDownloadOcrComponent;
 
     [ObservableProperty]
+    private bool _canInstallOcrFromFile;
+
+    [ObservableProperty]
     private bool _isOcrComponentBusy;
 
     [ObservableProperty]
@@ -934,18 +937,63 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 从本地压缩包安装：GitHub 连不上、或者用的是从别处拷来的安装包时，走这条路。
+    /// </summary>
+    [RelayCommand]
+    private async Task InstallOcrFromFileAsync()
+    {
+        if (_ocrComponent is null || IsOcrComponentBusy || IsRunning)
+        {
+            return;
+        }
+
+        var archive = await _dialogs.PickFileAsync(
+            "选择 OCR 组件压缩包",
+            "OCR 组件（*.zip）",
+            ["*.zip"]);
+        if (string.IsNullOrWhiteSpace(archive))
+        {
+            return;
+        }
+
+        IsOcrComponentBusy = true;
+        ErrorMessage = string.Empty;
+        OcrDownloadStatus = "正在安装 OCR 组件…";
+        RefreshOcrComponentStatus();
+        try
+        {
+            var progress = new Progress<PdfOcrComponentProgress>(update => OcrDownloadStatus = update.Message);
+            await Task.Run(() => _ocrComponent.InstallFromFileAsync(archive, progress, CancellationToken.None));
+            OcrDownloadStatus = string.Empty;
+            StatusMessage = "OCR 组件已就绪，重新运行即可识别扫描页。";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            OcrDownloadStatus = $"安装失败：{exception.Message}";
+            ErrorMessage = OcrDownloadStatus;
+        }
+        finally
+        {
+            IsOcrComponentBusy = false;
+            RefreshOcrComponentStatus();
+        }
+    }
+
     private void RefreshOcrComponentStatus()
     {
         if (_ocrComponent is null)
         {
             OcrComponentStatus = "当前版本没有提供 OCR 组件。";
             CanDownloadOcrComponent = false;
+            CanInstallOcrFromFile = false;
             return;
         }
 
         var status = _ocrComponent.GetStatus();
         OcrComponentStatus = status.Description;
         CanDownloadOcrComponent = status.State == PdfOcrComponentState.Missing && !IsOcrComponentBusy;
+        CanInstallOcrFromFile = status.State == PdfOcrComponentState.Missing && !IsOcrComponentBusy;
         if (status.DownloadBytes > 0)
         {
             var megabytes = Math.Max(1, status.DownloadBytes / (1024 * 1024));

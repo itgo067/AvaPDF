@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.1] - 2026-12-04
+
+### 修复
+
+- OCR 组件原来只能从 GitHub 下载，网络受限或根本连不上 GitHub 的用户等于拿不到扫描件识别。现在 Windows 安装包分两种：
+  - **精简版** `AvaPDF-<版本>-win-x64-setup.exe`（约 39 MB）：与之前一致，首次用 OCR 时联网下载；
+  - **完整版** `AvaPDF-<版本>-win-x64-full-setup.exe`（约 150 MB）：把 `AvaPDF-ocr-win-x64-v1.zip` 放在 `{app}\ocr`，首次用 OCR 时在本地校验并安装，**全程不联网**；转发给同事也只需要这一个文件。
+- 组件下载失败（HTTP 404、超时、连不上）的提示不再只报底层错误，而是直接指向可用的替代路径：换完整版安装包，或用「从文件安装」。
+
+### 新增
+
+- 「提取文本」增加「从文件安装…」：导入任何渠道得到的组件压缩包，同样逐文件校验 SHA-256 后安装。宿主机没有配置下载地址时（内网、离线环境）也能开启 OCR。
+- `eng/build-installer.ps1 -IncludeOcr` 生成完整版安装包；Release 流程同时构建两种安装包，并用 `test-installer.ps1 -ExpectRelativeFile 'ocr/AvaPDF-ocr-win-x64-v1.zip'` 在装完后确认组件真的落盘。
+
 ## [0.4.0] - 2026-12-03
 
 ### 新增

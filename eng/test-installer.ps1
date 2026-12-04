@@ -1,7 +1,9 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string]$SetupPath
+    [string]$SetupPath,
+    # 安装后应当存在的相对路径；完整版安装包用它确认 OCR 组件真的装进去了。
+    [string]$ExpectRelativeFile = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,6 +62,15 @@ try {
         Select-Object -First 1 -ExpandProperty FullName
     if (-not (Test-Path $installedExe -PathType Leaf)) {
         throw '安装后未找到 AvaPDF.Desktop.exe。'
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($ExpectRelativeFile)) {
+        $expected = Join-Path $installDirectory $ExpectRelativeFile
+        if (-not (Test-Path $expected -PathType Leaf)) {
+            throw "安装后未找到：$ExpectRelativeFile。"
+        }
+
+        Write-Host "已确认附带文件：$ExpectRelativeFile"
     }
 
     $handlerClsid = (Get-ItemProperty $contextKey).'(default)'

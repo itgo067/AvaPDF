@@ -128,7 +128,7 @@ public sealed class OcrExtractionTests
         {
             var options = new PdfOcrOptions { RootDirectory = root };
             var installer = new PdfOcrComponentInstaller(options);
-            await installer.InstallFromArchiveAsync(archive, null, null, CancellationToken.None);
+            await installer.InstallFromFileAsync(archive, null, CancellationToken.None);
             using var engine = new PaddleSharpPdfOcrEngine(options);
 
             var result = engine.Recognize(RenderScan("AvaPDF OCR 识别测试 2026"), CancellationToken.None);

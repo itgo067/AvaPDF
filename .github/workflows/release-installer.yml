@@ -62,21 +62,32 @@ jobs:
         shell: powershell
         run: winget install --id JRSoftware.InnoSetup --exact --silent --accept-package-agreements --accept-source-agreements
 
+      - name: Build OCR component
+        shell: powershell
+        run: powershell -File eng/build-ocr-component.ps1
+
       - name: Build installer
         shell: powershell
         run: powershell -File eng/build-installer.ps1
+
+      # 完整版安装包把 OCR 组件一起带上：GitHub 连不上的用户装完就能直接识别扫描件。
+      - name: Build installer with the OCR component
+        shell: powershell
+        run: powershell -File eng/build-installer.ps1 -IncludeOcr
 
       - name: Build Velopack update packages
         shell: powershell
         run: powershell -File eng/build-velopack.ps1
 
-      - name: Build OCR component
-        shell: powershell
-        run: powershell -File eng/build-ocr-component.ps1
-
       - name: Verify install, context menu and uninstall
         shell: powershell
         run: powershell -File eng/test-installer.ps1 -SetupPath (Get-ChildItem artifacts/publish/*-win-x64-setup.exe).FullName
+
+      - name: Verify the full installer ships the OCR component
+        shell: powershell
+        run: |
+          $setup = (Get-ChildItem artifacts/publish/*-win-x64-full-setup.exe).FullName
+          powershell -File eng/test-installer.ps1 -SetupPath $setup -ExpectRelativeFile 'ocr/AvaPDF-ocr-win-x64-v1.zip'
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
@@ -85,7 +96,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
-            artifacts/publish/AvaPDF-*-win-x64-setup.exe
+            artifacts/publish/AvaPDF-*-win-x64*-setup.exe
             artifacts/publish/AvaPDF-*-win-x64-aot.zip
             artifacts/velopack/AvaPDF-*.nupkg
             artifacts/velopack/AvaPDF-*-Setup.exe
@@ -106,7 +117,7 @@ jobs:
             (Get-ChildItem artifacts/velopack -File) +
             (Get-ChildItem artifacts/ocr -File)
           ) |
-            Where-Object { $_.Name -like 'AvaPDF-*-win-x64-setup.exe' -or $_.Name -like 'AvaPDF-*-win-x64-aot.zip' -or $_.Name -like 'AvaPDF-*.nupkg' -or $_.Name -like 'AvaPDF-*-Setup.exe' -or $_.Name -like 'AvaPDF-ocr-win-x64-v*.zip' -or $_.Name -eq 'releases.win.json' } |
+            Where-Object { $_.Name -like 'AvaPDF-*-win-x64*-setup.exe' -or $_.Name -like 'AvaPDF-*-win-x64-aot.zip' -or $_.Name -like 'AvaPDF-*.nupkg' -or $_.Name -like 'AvaPDF-*-Setup.exe' -or $_.Name -like 'AvaPDF-ocr-win-x64-v*.zip' -or $_.Name -eq 'releases.win.json' } |
             ForEach-Object { $_.FullName }
           gh release upload $env:RELEASE_TAG $assets --clobber
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed: $LASTEXITCODE" }

@@ -39,9 +39,8 @@ public sealed class OcrThroughputTests
         try
         {
             var options = new PdfOcrOptions { RootDirectory = root };
-            await new PdfOcrComponentInstaller(options).InstallFromArchiveAsync(
+            await new PdfOcrComponentInstaller(options).InstallFromFileAsync(
                 archive,
-                null,
                 null,
                 CancellationToken.None);
 

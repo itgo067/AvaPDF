@@ -164,6 +164,8 @@
             <TextBlock Text="{Binding OcrComponentStatus}" Classes="caption" TextWrapping="Wrap" />
             <Button Content="{Binding OcrDownloadButtonText}" Classes="secondary" HorizontalAlignment="Left"
                     Command="{Binding DownloadOcrComponentCommand}" IsVisible="{Binding CanDownloadOcrComponent}" />
+            <Button Content="从文件安装…" Classes="secondary" HorizontalAlignment="Left"
+                    Command="{Binding InstallOcrFromFileCommand}" IsVisible="{Binding CanInstallOcrFromFile}" />
             <ProgressBar IsIndeterminate="True" Height="5" CornerRadius="3" IsVisible="{Binding IsOcrComponentBusy}" />
             <TextBlock Text="{Binding OcrDownloadStatus}" Classes="caption" TextWrapping="Wrap" IsVisible="{Binding IsOcrComponentBusy}" />
             <TextBlock Text="只有没有文字层的页才会走 OCR，已有文字层的页照原样提取；识别出的页会在 TXT 里标上“（OCR）”。" Classes="caption" TextWrapping="Wrap" />

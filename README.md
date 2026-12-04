@@ -7,7 +7,7 @@
 | 分类 | 功能 |
 | --- | --- |
 | 页面工具 | 多文件合并、逐页/按页数/按范围/按书签（大纲）拆分、页面提取、页面删除、页面旋转（固定角度，或检测文字层与扫描件墨迹后逐页确认转正）、页面重排、页面裁剪（四边留白，可恢复；不删内容） |
-| 优化与转换 | 无损优化、图片重采样压缩（图片版重建 / 原地替换图片）、图片转 PDF、原生文本提取为 UTF-8 TXT（扫描页可下载 OCR 组件后自动识别） |
+| 优化与转换 | 无损优化、图片重采样压缩（图片版重建 / 原地替换图片）、图片转 PDF、原生文本提取为 UTF-8 TXT（扫描页可经 OCR 识别） |
 | 导出 | PDF 转图片（PNG/JPEG，36–600 DPI，可限定页面）、提取内嵌图片（按原格式导出，重复引用只导一次） |
 | 文档转换 | DOC/DOCX、XLS/XLSX、PPT/PPTX、Markdown、HTML、RTF、TXT 转 PDF，支持转换警告展示 |
 | 安全与信息 | 文字/图片水印（居中倾斜、居中水平、整页平铺，五种预设颜色，可置于正文上方或下方）、AES-256 加密、所有者密码解密、标题/作者/主题/关键词编辑、涂黑脱敏（关键词/正则，写出前自动复核）、数字签名（PKCS#12 证书，可选可见签字框与印章图）、签名验证（数学有效性、摘要与证书链，输出报告） |
@@ -41,7 +41,7 @@ powershell -File eng/publish-desktop.ps1
 
 脚本会检测 MSVC 工具链，先运行全部 PDF 功能的 AOT 冒烟测试，再发布桌面程序，并记录体积和三次窗口启动耗时、生成 ZIP；条件不足或验证失败时明确提示并回退到 CoreCLR。强制要求 AOT 时使用 `-RequireAot`。详见 [docs/PUBLISHING.md](docs/PUBLISHING.md) 和 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
-Windows 安装包与右键菜单见 [docs/WINDOWS_INSTALLER.md](docs/WINDOWS_INSTALLER.md)，动态菜单与快速任务设计见 [docs/SHELL_MENU.md](docs/SHELL_MENU.md)。MSIX／商店版的独立打包边界见 [docs/MSIX_PACKAGING.md](docs/MSIX_PACKAGING.md)：**商店版不包含传统右键菜单，Inno Setup 版继续保留**。Ubuntu/Kubuntu 的 DEB、AppImage 与 Flatpak 取舍见 [docs/LINUX_PACKAGING.md](docs/LINUX_PACKAGING.md)。
+Windows 安装包与右键菜单见 [docs/WINDOWS_INSTALLER.md](docs/WINDOWS_INSTALLER.md)（安装包有精简版与**自带 OCR 组件的完整版**两种），动态菜单与快速任务设计见 [docs/SHELL_MENU.md](docs/SHELL_MENU.md)。MSIX／商店版的独立打包边界见 [docs/MSIX_PACKAGING.md](docs/MSIX_PACKAGING.md)：**商店版不包含传统右键菜单，Inno Setup 版继续保留**。Ubuntu/Kubuntu 的 DEB、AppImage 与 Flatpak 取舍见 [docs/LINUX_PACKAGING.md](docs/LINUX_PACKAGING.md)。
 
 ## 项目结构
 

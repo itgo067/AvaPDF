@@ -8,16 +8,28 @@ Windows 使用 Inno Setup 6，安装包由已验证的 Native AOT 目录生成�
 
 ```powershell
 powershell -File eng/publish-desktop.ps1 -RequireAot
-powershell -File eng/build-installer.ps1
+powershell -File eng/build-ocr-component.ps1      # 可选 OCR 组件（约 120 MB）
+powershell -File eng/build-installer.ps1         # 精简版，OCR 需首次联网下载
+powershell -File eng/build-installer.ps1 -IncludeOcr   # 完整版，自带 OCR 组件
 ```
 
 产物：
 
 ```text
-artifacts/publish/AvaPDF-<version>-win-x64-setup.exe
+artifacts/publish/AvaPDF-<version>-win-x64-setup.exe        精简版
+artifacts/publish/AvaPDF-<version>-win-x64-full-setup.exe   完整版（内含 ocr/AvaPDF-ocr-win-x64-v1.zip）
 ```
 
+两个安装包只有 OCR 组件这一处差异：
+
+- **精简版**（约 39 MB）：安装后在「提取文本」里点下载，从 GitHub Releases 取组件。适合网络能访问 GitHub 的人。
+- **完整版**（约 150 MB）：把组件压缩包放在 `{app}\ocr\`，首次使用 OCR 时由应用在本地校验并安装到 `%LOCALAPPDATA%\AvaPDF\ocr`，**全程不联网**。适合内网、网络受限或不想再下载一次的人；分发给别人时只需要传这一个安装包。
+
+即使拿到的是精简版，也可以在「提取文本」里用「从文件安装…」导入任何渠道得到的 `AvaPDF-ocr-win-x64-v1.zip`。
+
 安装器默认当前用户安装到 `%LOCALAPPDATA%\Programs\AvaPDF`，不需要管理员权限。提供开始菜单快捷方式和可选桌面快捷方式，支持静默安装与卸载。
+
+`eng/test-installer.ps1 -SetupPath <安装包> -ExpectRelativeFile 'ocr/AvaPDF-ocr-win-x64-v1.zip'` 会在装完后确认完整版确实带上了组件；Release 流程对两个安装包都跑一遍安装、右键菜单与卸载验证。
 
 ## 右键菜单
 

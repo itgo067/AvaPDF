@@ -38,4 +38,14 @@ public interface IPdfOcrComponentInstaller
     Task InstallAsync(
         IProgress<PdfOcrComponentProgress>? progress = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Installs from an archive the user already has: the one bundled with the full installer, or a
+    /// copy fetched through another channel when GitHub is unreachable.
+    /// </summary>
+    /// <exception cref="PdfOcrUnavailableException">The archive is missing, damaged or from another version.</exception>
+    Task InstallFromFileAsync(
+        string archivePath,
+        IProgress<PdfOcrComponentProgress>? progress = null,
+        CancellationToken cancellationToken = default);
 }

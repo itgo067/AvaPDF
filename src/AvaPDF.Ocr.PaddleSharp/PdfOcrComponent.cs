@@ -32,6 +32,12 @@ public sealed class PdfOcrOptions
 
     /// <summary>Overrides the component folder; tests point it at a temp directory.</summary>
     public string? RootDirectory { get; set; }
+
+    /// <summary>
+    /// Archive shipped inside the full installer. When present the app installs from it instead of
+    /// downloading, so a user behind a network that cannot reach GitHub still gets OCR.
+    /// </summary>
+    public string? BundledArchivePath { get; set; }
 }
 
 /// <summary>Folder layout of one installed component version.</summary>

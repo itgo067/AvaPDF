@@ -46,9 +46,21 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
                 "OCR 组件已就绪：没有文字层的页面会自动识别。");
         }
 
+        if (TryGetBundledArchive(out _))
+        {
+            return new PdfOcrComponentStatus(
+                PdfOcrComponentState.Missing,
+                PdfOcrComponent.DownloadBytes,
+                "安装包已附带 OCR 组件，点一次即可安装，不需要联网。");
+        }
+
         if (_http is null)
         {
-            return PdfOcrComponentStatus.Unsupported("当前宿主没有配置 OCR 组件下载地址，扫描件页会留空。");
+            // 没配置下载地址不等于装不了：用户仍可以用「从文件安装」导入压缩包。
+            return new PdfOcrComponentStatus(
+                PdfOcrComponentState.Missing,
+                PdfOcrComponent.DownloadBytes,
+                "用「从文件安装」导入 OCR 组件压缩包后，扫描页会自动识别。");
         }
 
         var megabytes = PdfOcrComponent.DownloadBytes / (1024 * 1024);
@@ -69,9 +81,22 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
             return;
         }
 
-        if (status.State == PdfOcrComponentState.Unsupported || _http is null)
+        if (status.State == PdfOcrComponentState.Unsupported)
         {
             throw new PdfOcrUnavailableException(status.Description);
+        }
+
+        // 完整版安装包自带组件：直接本地装，不走网络（GitHub 在部分网络下根本连不上）。
+        if (TryGetBundledArchive(out var bundled))
+        {
+            await InstallFromFileAsync(bundled, progress, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (_http is null)
+        {
+            throw new PdfOcrUnavailableException(
+                "没有可用的 OCR 组件来源：请使用完整版安装包，或用「从文件安装」导入组件压缩包。");
         }
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -90,7 +115,8 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
             if (!response.IsSuccessStatusCode)
             {
                 throw new PdfOcrUnavailableException(
-                    $"OCR 组件下载失败：服务器返回 HTTP {(int)response.StatusCode}。");
+                    $"OCR 组件下载失败：服务器返回 HTTP {(int)response.StatusCode}。"
+                    + "如果当前网络无法访问 GitHub，请改用完整版安装包，或用「从文件安装」导入组件压缩包。");
             }
 
             var total = response.Content.Headers.ContentLength;
@@ -101,7 +127,8 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
                 await CopyWithProgressAsync(source, target, total, progress, cancellationToken).ConfigureAwait(false);
             }
 
-            await InstallFromArchiveAsync(archivePath, total, progress, cancellationToken).ConfigureAwait(false);
+            await UnpackAsync(archivePath, total ?? PdfOcrComponent.DownloadBytes, progress, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -122,13 +149,57 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
         }
     }
 
-    /// <summary>Unpacks an archive that was fetched elsewhere (tests, a web host mounting a volume).</summary>
-    internal Task InstallFromArchiveAsync(
+    public async Task InstallFromFileAsync(
         string archivePath,
-        long? downloadBytes,
-        IProgress<PdfOcrComponentProgress>? progress,
-        CancellationToken cancellationToken) =>
-        UnpackAsync(archivePath, downloadBytes ?? PdfOcrComponent.DownloadBytes, progress, cancellationToken);
+        IProgress<PdfOcrComponentProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
+        if (!IsSupportedPlatform())
+        {
+            throw new PdfOcrUnavailableException(
+                $"当前平台（{RunningPlatform()}）没有可用的 OCR 组件，扫描件页会留空。");
+        }
+
+        if (PdfOcrLayout.FromOptions(_options).IsInstalled)
+        {
+            progress?.Report(new PdfOcrComponentProgress(0, PdfOcrComponent.DownloadBytes, "OCR 组件已就绪。"));
+            return;
+        }
+
+        if (!File.Exists(archivePath))
+        {
+            throw new PdfOcrUnavailableException($"找不到 OCR 组件压缩包：{archivePath}。");
+        }
+
+        var size = new FileInfo(archivePath).Length;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (PdfOcrLayout.FromOptions(_options).IsInstalled)
+            {
+                progress?.Report(new PdfOcrComponentProgress(size, size, "OCR 组件已就绪。"));
+                return;
+            }
+
+            progress?.Report(new PdfOcrComponentProgress(0, size, "正在安装 OCR 组件…"));
+            await UnpackAsync(archivePath, size, progress, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new PdfOcrUnavailableException($"OCR 组件安装失败：{exception.Message}", exception);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private bool TryGetBundledArchive(out string archivePath)
+    {
+        archivePath = _options.BundledArchivePath ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(archivePath) && File.Exists(archivePath);
+    }
 
     private async Task CopyWithProgressAsync(
         Stream source,

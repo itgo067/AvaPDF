@@ -2,7 +2,10 @@
 param(
     [string]$PayloadDirectory = '',
     [string]$OutputDirectory = '',
-    [string]$InnoCompiler = ''
+    [string]$InnoCompiler = '',
+    # 把可选 OCR 组件一并打进安装包：产出 *-win-x64-full-setup.exe，安装后无需联网。
+    [switch]$IncludeOcr,
+    [string]$OcrArchivePath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,13 +48,35 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $outputBaseName = "AvaPDF-$version-win-x64-setup"
+$extraDefines = @()
+
+if ($IncludeOcr) {
+    if ([string]::IsNullOrWhiteSpace($OcrArchivePath)) {
+        $candidate = Get-ChildItem (Join-Path $root 'artifacts/ocr') -Filter 'AvaPDF-ocr-win-x64-v*.zip' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+        if ($null -eq $candidate) {
+            throw '找不到 OCR 组件压缩包，请先运行 eng/build-ocr-component.ps1。'
+        }
+
+        $OcrArchivePath = $candidate.FullName
+    }
+
+    $OcrArchivePath = [System.IO.Path]::GetFullPath($OcrArchivePath)
+    if (-not (Test-Path $OcrArchivePath -PathType Leaf)) {
+        throw "找不到 OCR 组件压缩包：$OcrArchivePath"
+    }
+
+    $outputBaseName = "AvaPDF-$version-win-x64-full-setup"
+    $extraDefines = @("/DOcrArchive=$OcrArchivePath")
+}
+
 $arguments = @(
     '/Qp',
     "/DAppVersion=$version",
     "/DPayloadDir=$PayloadDirectory",
     "/DOutputDir=$OutputDirectory",
-    "/DOutputBaseFilename=$outputBaseName",
-    $script)
+    "/DOutputBaseFilename=$outputBaseName") + $extraDefines + @($script)
 & $InnoCompiler @arguments
 if ($LASTEXITCODE -ne 0) {
     throw "Inno Setup 编译失败，退出码：$LASTEXITCODE"
