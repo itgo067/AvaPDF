@@ -7,6 +7,8 @@
 ### 文档
 
 - 新增 `docs/WEB_HOST_RESEARCH.md`：Blazor Server 作为 Web 宿主的可行性调研。包含官方约束（SignalR 32 KB 消息上限、`OpenReadStream` 默认 500 KB、粘性会话、Blazor Server 不支持 Native AOT）、推荐架构（薄 UI + 上传/下载端点 + 有界工作队列）、按 OCR 实测数据算出的并发容量、需要改动的现有代码、风险清单与 1–2 天验证计划。
+- 新增 `docs/WEB_DEPLOY_LAZYCAT.md`：部署到懒猫微服。微服上跑的是 LPK（lzcapp）容器而非裸 Docker；记录 manifest 字段（镜像、路由、`fix_websocket_header`、`cpus`/`mem_limit`、`/lzcapp/var` 持久化）、镜像设计要求（glibc、CJK 字体、JIT、组件不进镜像）、`X-HC-User-ID` 身份头可直接做任务隔离，以及必须实测的上传体积/WebSocket 稳定性/健康检测/CPU 架构。
+- 新增 `docs/WEB_UI_LIBRARIES.md`：Blazor UI 库选型，附 2026-12-04 的 NuGet 版本、许可与下载量对比；推荐 MudBlazor（MIT、44 M 下载、月更），备选 Radzen（更轻）与 Fluent UI（与桌面观感一致），并列出 Server 模式下的交互/上传/本地化注意点。
 - `docs/ARCHITECTURE.md` 的「后续 Web 宿主」改为已定方向与具体约束，`README` 与 `docs/LINUX_PACKAGING.md` 的 Linux 说明指向该调研。
 
 ## [0.4.2] - 2026-12-04
