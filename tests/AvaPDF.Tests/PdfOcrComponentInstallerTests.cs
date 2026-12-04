@@ -5,19 +5,29 @@ using System.Text.Json;
 using AvaPDF.Application.Abstractions;
 using AvaPDF.Ocr.PaddleSharp;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace AvaPDF.Tests;
 
 /// <summary>
 /// The component installer is what stands between a user and OCR: it has to accept the archive the
 /// installer ships or the user downloads, and reject anything else. These tests build tiny stand-in
-/// archives, so they run everywhere without the real 120 MB payload.
+/// archives, so they need no 120 MB payload. The component itself only exists for Windows x64, which is
+/// why the installer - and these tests - stop early elsewhere.
 /// </summary>
 public sealed class PdfOcrComponentInstallerTests
 {
+    private readonly ITestOutputHelper _output;
+
+    public PdfOcrComponentInstallerTests(ITestOutputHelper output) => _output = output;
+
     [Fact]
     public async Task Installs_from_a_local_archive()
     {
+        if (SkipWhenNotWindowsX64())
+        {
+            return;
+        }
         using var scope = new TempScope();
         var options = new PdfOcrOptions { RootDirectory = scope.Directory };
 
@@ -36,6 +46,11 @@ public sealed class PdfOcrComponentInstallerTests
     [Fact]
     public async Task Installs_from_the_archive_bundled_with_the_full_installer_without_network()
     {
+        if (SkipWhenNotWindowsX64())
+        {
+            return;
+        }
+
         using var scope = new TempScope();
         var options = new PdfOcrOptions
         {
@@ -57,6 +72,11 @@ public sealed class PdfOcrComponentInstallerTests
     [Fact]
     public async Task Rejects_an_archive_whose_file_does_not_match_the_manifest()
     {
+        if (SkipWhenNotWindowsX64())
+        {
+            return;
+        }
+
         using var scope = new TempScope();
         var archive = CreateArchive(scope, version: "1", tamperNative: true);
         var options = new PdfOcrOptions { RootDirectory = scope.Directory };
@@ -72,6 +92,11 @@ public sealed class PdfOcrComponentInstallerTests
     [Fact]
     public async Task Rejects_an_archive_from_another_component_version()
     {
+        if (SkipWhenNotWindowsX64())
+        {
+            return;
+        }
+
         using var scope = new TempScope();
         var archive = CreateArchive(scope, version: "999");
         var installer = new PdfOcrComponentInstaller(new PdfOcrOptions { RootDirectory = scope.Directory });
@@ -85,6 +110,11 @@ public sealed class PdfOcrComponentInstallerTests
     [Fact]
     public async Task Reports_a_missing_archive_instead_of_silently_doing_nothing()
     {
+        if (SkipWhenNotWindowsX64())
+        {
+            return;
+        }
+
         using var scope = new TempScope();
         var installer = new PdfOcrComponentInstaller(new PdfOcrOptions { RootDirectory = scope.Directory });
 
@@ -92,6 +122,20 @@ public sealed class PdfOcrComponentInstallerTests
             () => installer.InstallFromFileAsync(Path.Combine(scope.Directory, "missing.zip")));
 
         Assert.Contains("找不到", failure.Message);
+    }
+
+    /// <summary>OCR 组件目前只有 win-x64 版，其它平台（包括 Linux CI）跳过这些用例。</summary>
+    private bool SkipWhenNotWindowsX64()
+    {
+        if (OperatingSystem.IsWindows()
+            && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture
+                == System.Runtime.InteropServices.Architecture.X64)
+        {
+            return false;
+        }
+
+        _output.WriteLine("OCR 组件目前只发布 win-x64，跳过平台相关的安装测试。");
+        return true;
     }
 
     /// <summary>符合组件格式的最小压缩包：清单 + 四类目录各一个文件。</summary>
