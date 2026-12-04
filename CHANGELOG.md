@@ -2,9 +2,13 @@
 
 ## [0.4.2] - 2026-12-04
 
+### 改变
+
+- Linux 桌面 GUI 包（DEB/AppImage）**暂停自动发布**。Linux 方向转为 Web 宿主，复用 `AvaPDF.Application` 与 OfficeIMO 适配层。`linux-packages.yml`、`packaging/linux` 与打包脚本均保留，需要时手动运行并传入标签；`create-release.yml` 不再自动派发它。
+
 ### 修复
 
-- Linux 打包任务在「Run unit tests」一步失败，导致 0.4.1 没发 Linux 包。原因是 0.4.1 新增的 OCR 组件安装测试默认了 Windows：组件本身只有 win-x64 版，`IPdfOcrComponentInstaller` 在其它平台上会直接报告“没有可用组件”，测试却把它当成失败。现在这类用例在非 Windows 平台会说明原因后跳过，Windows 上仍然全跑。
+- Linux 打包任务在「Run unit tests」一步失败，导致 0.4.1 没有 Linux 包。原因是 0.4.1 新增的 OCR 组件安装测试默认了 Windows：组件本身只有 win-x64 版，`IPdfOcrComponentInstaller` 在其它平台上会直接报告“没有可用组件”，测试却把它当成失败。现在这类用例在非 Windows 平台会说明原因后跳过，Windows 上仍然全跑（这也为以后在 Linux 上跑 Web 宿主测试留好了路）。
 
 ## [0.4.1] - 2026-12-04
 

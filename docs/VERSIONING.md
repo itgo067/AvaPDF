@@ -32,7 +32,7 @@ git tag -a v0.1.0 -m "AvaPDF 0.1.0"
 
 将标签和提交推送到同一远程仓库后，GitHub Actions 会按该提交和标签计算相同版本。创建标签前，应先完成测试、文档和提交；不要在标签之后继续追加本应属于该版本的改动。
 
-推送 `v*` 标签还会触发 `.github/workflows/create-release.yml`，自动创建对应的 GitHub Release，并附上 `CHANGELOG.md` 中当前版本的章节；含 `-` 的预发布标签会标记为 prerelease。若 Release 已存在，工作流会用 `CHANGELOG.md` 重新覆盖标题与描述，随后照常派发 Windows 与 Linux 打包任务（两处上传都带 `--clobber`，重复运行不会留下重复资产）。修正日志后重跑同一标签可以刷新页面，代价是重打一次包。
+推送 `v*` 标签还会触发 `.github/workflows/create-release.yml`，自动创建对应的 GitHub Release，并附上 `CHANGELOG.md` 中当前版本的章节；含 `-` 的预发布标签会标记为 prerelease。若 Release 已存在，工作流会用 `CHANGELOG.md` 重新覆盖标题与描述，随后照常派发 Windows 打包任务（上传带 `--clobber`，重复运行不会留下重复资产）。修正日志后重跑同一标签可以刷新页面，代价是重打一次包。
 
 章节写作约定：
 
@@ -40,10 +40,12 @@ git tag -a v0.1.0 -m "AvaPDF 0.1.0"
 - 只想说明“本版相比上一版没有功能变化”时，直接写一句事实，例如“仅修复依赖问题，界面与行为无变化。”
 - 只有工作流、文档这类不需要单独发版的改动，先记在 `## [Unreleased]` 下，不占版本号；下一次有代码变动时把内容并入新版本章节。`create-release.yml` 只匹配 `## [x.y.z]`，不会把 `Unreleased` 当成版本次标题。
 
-Release 创建后，编排工作流会显式调用现有 Windows 和 Linux 发布工作流，继续构建并上传：
+Release 创建后，编排工作流会显式调用 Windows 发布工作流，继续构建并上传：
 
-- Windows Setup 安装包和 Native AOT ZIP；
-- Linux DEB 和 AppImage；
+- Windows Setup 安装包（精简版与自带 OCR 组件的完整版）和 Native AOT ZIP；
+- 可选 OCR 组件压缩包；
 - 启动耗时、体积等发布指标。
+
+Linux DEB 和 AppImage 自 0.4.2 起不再自动构建（Linux 方向转为 Web 宿主），需要时手动运行 `linux-packages.yml` 并传入标签。
 
 手动创建 Release 或从 Actions 页面运行 `Create GitHub Release` 也可以达到相同效果。

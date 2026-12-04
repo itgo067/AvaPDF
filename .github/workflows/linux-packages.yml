@@ -5,29 +5,8 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/linux-packages.yml'
-      - 'AvaPDF.slnx'
-      - 'Directory.*'
-      - 'global.json'
-      - 'eng/**'
-      - 'packaging/linux/**'
-      - 'src/**'
-      - 'tests/**'
-  pull_request:
-    paths:
-      - '.github/workflows/linux-packages.yml'
-      - 'AvaPDF.slnx'
-      - 'Directory.*'
-      - 'global.json'
-      - 'eng/**'
-      - 'packaging/linux/**'
-      - 'src/**'
-      - 'tests/**'
-  release:
-    types: [published]
+  # Linux 桌面包不再随发布自动构建：Linux 方向转向 Web 宿主（见 docs/LINUX_PACKAGING.md）。
+  # 需要旧版 DEB/AppImage 时手动运行，并传入要打包的标签。
   workflow_dispatch:
     inputs:
       release_tag:

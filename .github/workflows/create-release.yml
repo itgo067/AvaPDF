@@ -93,4 +93,4 @@ jobs:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           gh workflow run release-installer.yml -f release_tag="$RELEASE_TAG"
-          gh workflow run linux-packages.yml -f release_tag="$RELEASE_TAG"
+          # Linux 桌面包已改为手动构建（Linux 方向转向 Web），发布只自动派发 Windows。

@@ -1,5 +1,7 @@
 # Ubuntu / Kubuntu 发布计划
 
+> **2026-12-04 状态变更：Linux 桌面 GUI 包暂停自动发布。** 后续 Linux 方向是 Web 宿主（复用 `AvaPDF.Application` 与 OfficeIMO 适配层，见 [ARCHITECTURE.md](ARCHITECTURE.md)），不再隨每个版本打 DEB/AppImage。`linux-packages.yml` 与本文、`packaging/linux` 均保留，需要时手动运行该工作流并传入标签即可；它不再由 `create-release.yml` 自动派发。0.4.1 的 Linux 包因测试平台假设失败而缺失，0.4.2 起不再要求 Linux 产物。
+
 ## 格式选择
 
 优先级为 **DEB + AppImage**，Flatpak 暂缓。

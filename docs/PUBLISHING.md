@@ -64,7 +64,9 @@ artifacts/metrics/win-x64-aot.md     可读指标摘要
 3. 预发布标签自动设置 prerelease；
 4. 已存在的 Release 会用 `CHANGELOG.md` 覆盖标题与描述；随后的打包任务照常运行，资产上传带 `--clobber`，可以安全重跑。
 
-Release 创建后，编排工作流显式调用 `release-installer.yml` 和 `linux-packages.yml`，传入版本标签并完成构建、安装验证和产物上传。使用 `GITHUB_TOKEN` 创建 Release 不会自行触发其他工作流，因此不能仅依赖 `release: published`。自动发布不需要手动在 GitHub 页面先建 Release。
+Release 创建后，编排工作流显式调用 `release-installer.yml`，传入版本标签并完成构建、安装验证和产物上传。使用 `GITHUB_TOKEN` 创建 Release 不会自行触发其他工作流，因此不能仅依赖 `release: published`。自动发布不需要手动在 GitHub 页面先建 Release。
+
+Linux 桌面包（DEB/AppImage）从 0.4.2 起**不再随发布自动构建**：Linux 方向转为 Web 宿主。需要旧版 Linux 包时手动运行 `linux-packages.yml` 并传入 `release_tag`，它会照旧把产物附到该版本。
 
 ## 强制要求 AOT
 
