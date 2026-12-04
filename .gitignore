@@ -44,3 +44,4 @@ appsettings.Local.json
 secrets.json
 __pycache__/
 *.pyc
+src/AvaPDF.Web/data/

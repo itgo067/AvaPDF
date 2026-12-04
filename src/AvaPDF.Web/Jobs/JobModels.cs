@@ -1,0 +1,123 @@
+using AvaPDF.Domain;
+using AvaPDF.Web.Storage;
+
+namespace AvaPDF.Web.Jobs;
+
+public enum JobStatus
+{
+    Queued,
+    Running,
+    Succeeded,
+    Failed
+}
+
+/// <summary>What the queue carries: everything needed to rebuild the handler request later.</summary>
+public sealed record JobTicket(
+    string Id,
+    PdfOperationKind Kind,
+    IReadOnlyList<StoredUpload> Files,
+    JobParameters Parameters);
+
+/// <summary>Immutable view handed to the UI; the worker mutates the record under its own lock.</summary>
+public sealed record JobSnapshot(
+    string Id,
+    PdfOperationKind Kind,
+    JobStatus Status,
+    double? Percent,
+    string Message,
+    string? Error,
+    IReadOnlyList<string> Outputs,
+    IReadOnlyList<string> Warnings,
+    DateTimeOffset CreatedAt);
+
+/// <summary>Progress and result of one job. Safe to read from the UI thread while a worker writes.</summary>
+public sealed class JobRecord
+{
+    private readonly object _gate = new();
+    private readonly List<string> _outputs = [];
+    private readonly List<string> _warnings = [];
+    private JobStatus _status = JobStatus.Queued;
+    private double? _percent;
+    private string _message = "排队中…";
+    private string? _error;
+
+    public JobRecord(string id, PdfOperationKind kind, IReadOnlyList<StoredUpload> files, JobParameters parameters, string directory)
+    {
+        Id = id;
+        Kind = kind;
+        Files = files;
+        Parameters = parameters;
+        Directory = directory;
+    }
+
+    public string Id { get; }
+
+    public PdfOperationKind Kind { get; }
+
+    public IReadOnlyList<StoredUpload> Files { get; }
+
+    public JobParameters Parameters { get; }
+
+    public string Directory { get; }
+
+    public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
+
+    public void Start()
+    {
+        lock (_gate)
+        {
+            _status = JobStatus.Running;
+            _message = "正在处理…";
+        }
+    }
+
+    public void Progress(double? percent, string message)
+    {
+        lock (_gate)
+        {
+            _percent = percent ?? _percent;
+            _message = message;
+        }
+    }
+
+    public void Succeed(IReadOnlyList<string> outputs, IReadOnlyList<string> warnings, string message)
+    {
+        lock (_gate)
+        {
+            _status = JobStatus.Succeeded;
+            _percent = 100;
+            _message = message;
+            _outputs.Clear();
+            _outputs.AddRange(outputs.Select(Path.GetFileName).OfType<string>());
+            _warnings.Clear();
+            _warnings.AddRange(warnings);
+        }
+    }
+
+    public void Fail(string error)
+    {
+        lock (_gate)
+        {
+            _status = JobStatus.Failed;
+            _message = "处理失败";
+            _error = error;
+        }
+    }
+
+    public JobSnapshot Snapshot()
+    {
+        lock (_gate)
+        {
+            return new JobSnapshot(
+                Id,
+                Kind,
+                _status,
+                _percent,
+                _message,
+                _error,
+                [.. _outputs],
+                [.. _warnings],
+                CreatedAt);
+        }
+    }
+}

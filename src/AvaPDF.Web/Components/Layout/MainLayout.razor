@@ -1,0 +1,30 @@
+@inherits LayoutComponentBase
+@using AvaPDF.Web.Theme
+
+<MudThemeProvider Theme="_theme" @bind-IsDarkMode="_darkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Color="Color.Surface" Dense="true">
+        <MudText Typo="Typo.h6" Class="font-weight-bold">AvaPDF</MudText>
+        <MudText Typo="Typo.caption" Class="ml-3 muted">本地 PDF 工具台 · Web</MudText>
+        <MudSpacer />
+        <MudIconButton Icon="@(_darkMode ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)"
+                       OnClick="ToggleTheme" Color="Color.Inherit" aria-label="切换主题" />
+    </MudAppBar>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private readonly MudTheme _theme = AvaPdfTheme.Create();
+    private bool _darkMode;
+
+    private void ToggleTheme() => _darkMode = !_darkMode;
+}

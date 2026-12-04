@@ -10,6 +10,7 @@
     <ProjectReference Include="../../src/AvaPDF.Images.Skia/AvaPDF.Images.Skia.csproj" />
     <ProjectReference Include="../../src/AvaPDF.Pdf.OfficeIMO/AvaPDF.Pdf.OfficeIMO.csproj" />
     <ProjectReference Include="../../src/AvaPDF.Signing.OfficeIMO/AvaPDF.Signing.OfficeIMO.csproj" />
+    <ProjectReference Include="../../src/AvaPDF.Web/AvaPDF.Web.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">

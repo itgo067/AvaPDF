@@ -1,0 +1,117 @@
+/* MudBlazor 负责外观，这里只补几个它没有的小排版。 */
+.muted {
+    opacity: .65;
+}
+
+.file-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.file-name {
+    flex: 1;
+    word-break: break-all;
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* MudFileUpload 的文件列表由页面自己渲染，自带的容器只留一个空标记。 */
+.mud-file-upload-files {
+    margin: 0;
+}
+
+.mud-file-upload-files .tpl-empty {
+    display: none;
+}
+
+.tool-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.tool-glyph {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(89, 74, 226, .12);
+    color: var(--mud-palette-primary);
+    font-size: 12px;
+    flex: none;
+}
+
+.tool-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+.tool-active {
+    background: rgba(89, 74, 226, .10);
+}
+
+/* 工具导航：默认折叠成分类，搜索时展开匹配项；长列表独立滚动，不把表单推下去。 */
+.tool-nav {
+    margin-top: 8px;
+    max-height: calc(100vh - 220px);
+    overflow-y: auto;
+}
+
+.tool-nav .mud-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.tool-nav .tool-glyph {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+}
+
+.tool-name {
+    font-size: .875rem;
+}
+
+/* 工具项用真正的按钮：MudNavLink 只带 OnClick 时渲染成无 href 的链接，键盘和无障碍都不友好。 */
+.nav-tool {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 12px 7px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.nav-tool:hover {
+    background: rgba(43, 108, 246, .08);
+}
+
+.nav-tool.tool-active {
+    background: rgba(43, 108, 246, .14);
+    color: var(--mud-palette-primary);
+}
+
+.nav-tool.tool-active .tool-name {
+    font-weight: 600;
+}
+
+.param-field {
+    margin-bottom: 14px;
+}
