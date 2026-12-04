@@ -8,7 +8,10 @@ public enum JobStatus
     Queued,
     Running,
     Succeeded,
-    Failed
+    Failed,
+
+    /// <summary>The service stopped while this job was running; it has to be submitted again.</summary>
+    Interrupted
 }
 
 /// <summary>What the queue carries: everything needed to rebuild the handler request later.</summary>
@@ -41,13 +44,28 @@ public sealed class JobRecord
     private string _message = "排队中…";
     private string? _error;
 
-    public JobRecord(string id, PdfOperationKind kind, IReadOnlyList<StoredUpload> files, JobParameters parameters, string directory)
+    public JobRecord(
+        string id,
+        PdfOperationKind kind,
+        IReadOnlyList<StoredUpload> files,
+        JobParameters parameters,
+        string directory,
+        DateTimeOffset? createdAt = null)
     {
         Id = id;
         Kind = kind;
         Files = files;
         Parameters = parameters;
         Directory = directory;
+        CreatedAt = createdAt ?? DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>Rebuilds a job from the persisted index: files and parameters are gone, results are not.</summary>
+    public static JobRecord Restore(string id, PdfOperationKind kind, string directory, JobSnapshot snapshot)
+    {
+        var record = new JobRecord(id, kind, [], new JobParameters(), directory, snapshot.CreatedAt);
+        record.RestoreState(snapshot);
+        return record;
     }
 
     public string Id { get; }
@@ -60,7 +78,22 @@ public sealed class JobRecord
 
     public string Directory { get; }
 
-    public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; }
+
+    private void RestoreState(JobSnapshot snapshot)
+    {
+        lock (_gate)
+        {
+            _status = snapshot.Status;
+            _percent = snapshot.Percent;
+            _message = snapshot.Message;
+            _error = snapshot.Error;
+            _outputs.Clear();
+            _outputs.AddRange(snapshot.Outputs);
+            _warnings.Clear();
+            _warnings.AddRange(snapshot.Warnings);
+        }
+    }
 
     public void Start()
     {

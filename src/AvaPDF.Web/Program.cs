@@ -136,28 +136,18 @@ app.MapGet("/api/jobs/{id}", (string id, JobRegistry registry) =>
 });
 
 // 结果按索引下载：避免拼用户路径，也避免把文件字节穿过 SignalR。
-app.MapGet("/api/jobs/{id}/files/{index:int}", (string id, int index, JobRegistry registry) =>
+// 结果按文件名下载：不依赖注册表，也不依赖文件顺序；只要 job 目录里还有这个文件就能取。
+app.MapGet("/api/jobs/{id}/files/{name}", (string id, string name, LocalFileStore store) =>
 {
-    var record = registry.Get(id);
-    if (record is null)
+    if (!Guid.TryParseExact(id, "N", out _) || name != Path.GetFileName(name))
     {
         return Results.NotFound();
     }
 
-    var snapshot = record.Snapshot();
-    if (index < 0 || index >= snapshot.Outputs.Count)
-    {
-        return Results.NotFound();
-    }
-
-    var name = snapshot.Outputs[index];
-    var path = Path.Combine(record.Directory, name);
-    if (!File.Exists(path))
-    {
-        return Results.NotFound();
-    }
-
-    return Results.File(path, "application/octet-stream", name);
+    var path = Path.Combine(store.JobsRoot, id, name);
+    return File.Exists(path)
+        ? Results.File(path, "application/octet-stream", name)
+        : Results.NotFound();
 });
 
 app.Run();

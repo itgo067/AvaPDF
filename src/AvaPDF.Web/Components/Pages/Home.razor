@@ -1,3 +1,4 @@
+@using Microsoft.JSInterop
 @page "/"
 @inject LocalFileStore Store
 @inject JobRegistry Registry
@@ -7,6 +8,8 @@
 @inject IPdfFormInspector FormInspector
 @inject IPdfBookmarkInspector BookmarkInspector
 @inject IPdfOcrComponentInstaller OcrInstaller
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>AvaPDF</PageTitle>
 
@@ -40,6 +43,24 @@
                     <MudText Typo="Typo.caption" Class="muted pa-2">没有匹配的工具。</MudText>
                 }
             </div>
+
+            <MudDivider Class="my-2" />
+            <MudText Typo="Typo.caption" Class="muted px-2">最近任务</MudText>
+            @if (recentJobs.Count == 0)
+            {
+                <MudText Typo="Typo.caption" Class="muted px-2 py-1">还没有任务。</MudText>
+            }
+            else
+            {
+                foreach (var recent in recentJobs)
+                {
+                    <button type="button" class="nav-tool @(job?.Id == recent.Id ? "tool-active" : null)"
+                            @onclick="() => OpenJobAsync(recent.Id)">
+                        <span class="tool-name">@ToolName(recent.Kind)</span>
+                        <span class="recent-status @recent.Status.ToString().ToLowerInvariant()">@StatusText(recent.Status)</span>
+                    </button>
+                }
+            }
         </MudPaper>
     </MudItem>
 
@@ -495,12 +516,11 @@
                     @if (job.Outputs.Count > 0)
                     {
                         <MudList T="string" Dense="true" Class="mt-3">
-                            @for (var index = 0; index < job.Outputs.Count; index++)
+                            @foreach (var output in job.Outputs)
                             {
-                                var position = index;
-                                <MudListItem T="string" Value="@job.Outputs[position]">
-                                    <MudLink Href="@($"/api/jobs/{job.Id}/files/{position}")" Underline="Underline.Hover">
-                                        @job.Outputs[position]
+                                <MudListItem T="string" Value="@output">
+                                    <MudLink Href="@($"/api/jobs/{job.Id}/files/{Uri.EscapeDataString(output)}")" Underline="Underline.Hover">
+                                        @output
                                     </MudLink>
                                 </MudListItem>
                             }
@@ -530,6 +550,11 @@
         .ToArray();
 
     private readonly List<StoredUpload> uploads = [];
+    private IReadOnlyList<JobSnapshot> recentJobs = [];
+
+    /// <summary>任务 id 走 URL，刷新或直接打开链接都能回到同一个任务。</summary>
+    [Microsoft.AspNetCore.Components.SupplyParameterFromQuery(Name = "job")]
+    public string? JobId { get; set; }
     private List<FormFieldRow> formFields = [];
     private List<BookmarkRow> bookmarkRows = [];
     private bool readingForm;
@@ -589,6 +614,33 @@
         PdfOperationKind.ImagesToPdf => uploads.Count >= 1,
         _ => uploads.Count == 1 || WebTools.NeedsMultipleFiles(kind)
     };
+
+    protected override void OnInitialized()
+    {
+        recentJobs = Registry.Recent();
+        if (!string.IsNullOrWhiteSpace(JobId))
+        {
+            // 预渲染阶段只显示当前状态，不启动轮询。
+            job = Registry.Get(JobId)?.Snapshot();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || string.IsNullOrWhiteSpace(JobId))
+        {
+            return;
+        }
+
+        if (Registry.Get(JobId) is { } record)
+        {
+            await ShowJobAsync(record);
+        }
+        else
+        {
+            await ShowOrphanedAsync(JobId);
+        }
+    }
 
     private async Task SelectToolAsync(PdfToolDescriptor tool)
     {
@@ -703,24 +755,88 @@
 
         var record = Registry.Create(kind, [.. uploads], form);
         await Queue.EnqueueAsync(new JobTicket(record.Id, kind, [.. uploads], form), CancellationToken.None);
+        await ShowJobAsync(record);
+        await ClearAllAsync();
+    }
+
+    /// <summary>把当前任务写进 URL：刷新后还能回到同一个任务，链接也可以直接分享。</summary>
+    private async Task ShowJobAsync(JobRecord record)
+    {
+        await SetUrlAsync(record.Id);
+        job = record.Snapshot();
+        recentJobs = Registry.Recent();
 
         busy = true;
-        job = record.Snapshot();
         try
         {
-            // 任务在 worker 里跑，这里只轮询状态：断线不会取消任务，重开页面仍能下载结果。
-            while (job.Status is JobStatus.Queued or JobStatus.Running)
+            // 任务在 worker 里跑，这里只轮询状态：断线不会取消任务，重开页面仍能回到结果。
+            while (job is not null && job.Status is JobStatus.Queued or JobStatus.Running)
             {
                 await Task.Delay(400);
                 job = record.Snapshot();
                 StateHasChanged();
             }
-
-            await ClearAllAsync();
         }
         finally
         {
             busy = false;
+            recentJobs = Registry.Recent();
+        }
+    }
+
+    private async Task OpenJobAsync(string id)
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        var record = Registry.Get(id);
+        if (record is null)
+        {
+            // 注册表里没有（例如索引被清理），退回按目录列文件，至少还能下载结果。
+            await ShowOrphanedAsync(id);
+            return;
+        }
+
+        await ShowJobAsync(record);
+    }
+
+    /// <summary>索引丢了但文件还在时，仍然让用户拿到结果，而不是一句“任务不存在”。</summary>
+    private async Task ShowOrphanedAsync(string id)
+    {
+        if (!Guid.TryParseExact(id, "N", out _))
+        {
+            return;
+        }
+
+        var directory = Path.Combine(Store.JobsRoot, id);
+        var files = Directory.Exists(directory)
+            ? Directory.EnumerateFiles(directory).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal).ToArray()
+            : [];
+
+        await SetUrlAsync(id);
+        job = new JobSnapshot(id, PdfOperationKind.Merge, JobStatus.Interrupted, null,
+            files.Length == 0 ? "任务记录已过期，且结果文件已被清理。" : "任务记录已过期，但结果文件还在，可以直接下载。",
+            null, files, [], DateTimeOffset.UtcNow);
+
+        if (files.Length == 0)
+        {
+            Snackbar.Add("找不到这个任务，可能已超过保留期。", Severity.Warning);
+        }
+    }
+
+    private async Task SetUrlAsync(string id)
+    {
+        var target = "/?job=" + id;
+        try
+        {
+            await JS.InvokeVoidAsync("history.replaceState", null, "", target);
+            await Task.CompletedTask;
+        }
+        catch (Exception)
+        {
+            // 交互未就绪时忽略：刷新恢复只是便利，不影响任务本身。
         }
     }
 
@@ -836,11 +952,14 @@
         public int Page { get; set; } = 1;
     }
 
+    private static string ToolName(PdfOperationKind kind) => PdfToolCatalog.Get(kind).Name;
+
     private static string StatusText(JobStatus status) => status switch
     {
         JobStatus.Queued => "排队中",
         JobStatus.Running => "处理中",
         JobStatus.Succeeded => "完成",
+        JobStatus.Interrupted => "已中断",
         _ => "失败"
     };
 
@@ -848,6 +967,7 @@
     {
         JobStatus.Succeeded => Color.Success,
         JobStatus.Failed => Color.Error,
+        JobStatus.Interrupted => Color.Warning,
         JobStatus.Running => Color.Primary,
         _ => Color.Default
     };

@@ -32,22 +32,22 @@ public sealed class JobWorker(
                 continue;
             }
 
-            record.Start();
+            registry.Start(record);
             var output = new JobOutputTarget(record.Directory);
-            var progress = new Progress<PdfOperationProgress>(update => record.Progress(update.Percent, update.Message));
+            var progress = new Progress<PdfOperationProgress>(update => registry.Progress(record, update.Percent, update.Message));
             try
             {
                 var result = await jobs.ExecuteAsync(factory.Create(ticket, output), progress, stoppingToken);
-                record.Succeed(output.CreatedPaths, result.ConversionWarnings, result.Message);
+                registry.Succeed(record, output.CreatedPaths, result.ConversionWarnings, result.Message);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
-                record.Fail("服务正在停止，任务已中断。");
+                registry.Fail(record, "服务正在停止，任务已中断。");
             }
             catch (Exception exception)
             {
                 logger.LogError(exception, "Job {JobId} ({Kind}) failed", record.Id, record.Kind);
-                record.Fail(exception.Message);
+                registry.Fail(record, exception.Message);
             }
         }
     }

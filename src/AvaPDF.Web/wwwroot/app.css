@@ -115,3 +115,26 @@
 .param-field {
     margin-bottom: 14px;
 }
+
+/* 最近任务的右侧状态字，颜色跟徽章保持一致。 */
+.recent-status {
+    margin-left: auto;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.recent-status.running {
+    color: var(--mud-palette-primary);
+}
+
+.recent-status.succeeded {
+    color: var(--mud-palette-success);
+}
+
+.recent-status.failed {
+    color: var(--mud-palette-error);
+}
+
+.recent-status.interrupted {
+    color: var(--mud-palette-warning);
+}
