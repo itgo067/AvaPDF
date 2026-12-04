@@ -51,7 +51,8 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
             return new PdfOcrComponentStatus(
                 PdfOcrComponentState.Missing,
                 PdfOcrComponent.DownloadBytes,
-                "安装包已附带 OCR 组件，点一次即可安装，不需要联网。");
+                "安装包已附带 OCR 组件，点一次即可安装，不需要联网。",
+                IsBundled: true);
         }
 
         if (_http is null)

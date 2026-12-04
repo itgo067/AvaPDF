@@ -66,6 +66,7 @@ public sealed class PdfOcrComponentInstallerTests
 
         Assert.Equal(PdfOcrComponentState.Missing, before.State);
         Assert.Contains("安装包已附带", before.Description);
+        Assert.True(before.IsBundled);
         Assert.Equal(PdfOcrComponentState.Installed, installer.GetStatus().State);
     }
 

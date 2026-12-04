@@ -1,3 +1,4 @@
+using AvaPDF.Application.Abstractions;
 using AvaPDF.Application.Operations;
 using AvaPDF.Converters.OfficeIMO;
 using AvaPDF.Desktop;
@@ -5,6 +6,7 @@ using AvaPDF.Desktop.Services;
 using AvaPDF.Desktop.ViewModels;
 using AvaPDF.Domain;
 using AvaPDF.Images.Skia;
+using AvaPDF.Ocr.PaddleSharp;
 using AvaPDF.Pdf.OfficeIMO;
 using AvaPDF.Signing.OfficeIMO;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +23,7 @@ internal static class ViewModelFixtures
         services.AddOfficeImoDocumentConverters();
         services.AddSkiaPdfImages();
         services.AddX509PdfSigning();
+        services.AddPaddleSharpPdfOcr();
         using var provider = services.BuildServiceProvider();
         return new MainWindowViewModel(
             provider.GetRequiredService<PdfJobService>(),
@@ -30,7 +33,8 @@ internal static class ViewModelFixtures
             rotationInspector: provider.GetRequiredService<IPdfRotationInspector>(),
             formInspector: provider.GetRequiredService<IPdfFormInspector>(),
             bookmarkInspector: provider.GetRequiredService<IPdfBookmarkInspector>(),
-            signatureInspector: provider.GetRequiredService<IPdfSignatureInspector>());
+            signatureInspector: provider.GetRequiredService<IPdfSignatureInspector>(),
+            ocrComponent: provider.GetRequiredService<IPdfOcrComponentInstaller>());
     }
 
     private sealed class FakeFileDialogService : IFileDialogService

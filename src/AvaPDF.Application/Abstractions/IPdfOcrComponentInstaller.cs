@@ -14,10 +14,12 @@ public enum PdfOcrComponentState
 
 /// <param name="DownloadBytes">Approximate size of the download; zero when unknown.</param>
 /// <param name="Description">One sentence the desktop shows next to the download button.</param>
+/// <param name="IsBundled">True when a full-installer archive is present and only needs installing.</param>
 public sealed record PdfOcrComponentStatus(
     PdfOcrComponentState State,
     long DownloadBytes,
-    string Description)
+    string Description,
+    bool IsBundled = false)
 {
     public static PdfOcrComponentStatus Unsupported(string description) =>
         new(PdfOcrComponentState.Unsupported, 0, description);

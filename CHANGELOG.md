@@ -11,6 +11,17 @@
 - 新增 `docs/WEB_UI_LIBRARIES.md`：Blazor UI 库选型，附 2026-12-04 的 NuGet 版本、许可与下载量对比；推荐 MudBlazor（MIT、44 M 下载、月更），备选 Radzen（更轻）与 Fluent UI（与桌面观感一致），并列出 Server 模式下的交互/上传/本地化注意点。
 - `docs/ARCHITECTURE.md` 的「后续 Web 宿主」改为已定方向与具体约束，`README` 与 `docs/LINUX_PACKAGING.md` 的 Linux 说明指向该调研。
 
+## [0.4.3] - 2026-12-04
+
+### 修复
+
+- **完整版安装包自带的 OCR 组件之前根本没被安装。** `MainWindowViewModel` 手写构造工作区时漏了 `IPdfOcrComponentInstaller`，`_ocrComponent` 一直为 `null`：OCR 卡片显示「当前版本没有提供 OCR 组件」、没有任何安装按钮，而跑扫描件时却报「OCR 组件尚未下载」。现在依赖正常注入，**进入「提取文本」工具即静默安装安装包自带的组件**（不联网、不需点击），每次运行前再兜底检查一次。
+- 文案纠正：完整版按钮是「安装 OCR 组件（安装包自带）」，精简版才是「下载 OCR 组件（约 120 MB）」；引擎错误从「尚未下载」改为「尚未安装」，与实际状态一致。
+
+### 测试
+
+- 新增 `OcrWorkspaceTests`：断言「提取文本」工作区确实拿到了组件安装器，其它工具不显示 OCR 卡片。`ViewModelFixtures` 改为与桌面应用一致的依赖接线，以后再加参数不会再“只在手工构造时漏传”。
+
 ## [0.4.2] - 2026-12-04
 
 ### 改变

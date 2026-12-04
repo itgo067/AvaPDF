@@ -517,6 +517,8 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         if (ShowOcrComponent)
         {
             RefreshOcrComponentStatus();
+            // 完整版安装包自带组件：进工具就静默装好，用户不用先点按钮。
+            _ = EnsureBundledOcrInstalledAsync();
         }
         ShowPageRanges = tool.Kind is PdfOperationKind.Extract or PdfOperationKind.Delete
             or PdfOperationKind.Rotate or PdfOperationKind.ExtractText or PdfOperationKind.Watermark
@@ -823,6 +825,12 @@ public partial class ToolWorkspaceViewModel : ObservableObject
                 return;
             }
 
+            // 完整版安装包里的组件只差一步“解包”，先装完再跑，避免第一次提取直接报“未安装”。
+            if (CurrentTool.Kind == PdfOperationKind.ExtractText)
+            {
+                await EnsureBundledOcrInstalledAsync();
+            }
+
             var request = BuildRequest(target);
             // Progress<T> 的回调是异步投递的，任务结束后仍可能晚到；完成后要关门，避免把结果覆盖成最后一句进度语。
             _acceptProgress = true;
@@ -904,37 +912,21 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 下载可选的 OCR 组件。放在工具里而不是设置页：只有需要读扫描件的人才会看到这 120 MB。
+    /// 下载/安装可选的 OCR 组件。完整版安装包自带组件时，入口按钮只是把它「安装」到用户目录，
+    /// 所以文案与行为分开处理；只有需要读扫描件的人才会看到这块。
     /// </summary>
     [RelayCommand]
     private async Task DownloadOcrComponentAsync()
     {
-        if (_ocrComponent is null || IsOcrComponentBusy || IsRunning)
+        if (IsRunning)
         {
             return;
         }
 
-        IsOcrComponentBusy = true;
-        ErrorMessage = string.Empty;
-        OcrDownloadStatus = "正在准备下载…";
-        RefreshOcrComponentStatus();
-        try
-        {
-            var progress = new Progress<PdfOcrComponentProgress>(update => OcrDownloadStatus = update.Message);
-            await Task.Run(() => _ocrComponent.InstallAsync(progress, CancellationToken.None));
-            OcrDownloadStatus = string.Empty;
-            StatusMessage = "OCR 组件已就绪，重新运行即可识别扫描页。";
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            OcrDownloadStatus = $"下载失败：{exception.Message}";
-            ErrorMessage = OcrDownloadStatus;
-        }
-        finally
-        {
-            IsOcrComponentBusy = false;
-            RefreshOcrComponentStatus();
-        }
+        await InstallOcrAsync(
+            (progress, token) => _ocrComponent!.InstallAsync(progress, token),
+            "下载",
+            silent: false).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -957,27 +949,73 @@ public partial class ToolWorkspaceViewModel : ObservableObject
             return;
         }
 
+        await InstallOcrAsync(
+            (progress, token) => _ocrComponent.InstallFromFileAsync(archive, progress, token),
+            "安装",
+            silent: false).ConfigureAwait(true);
+    }
+
+    private async Task InstallOcrAsync(
+        Func<IProgress<PdfOcrComponentProgress>, CancellationToken, Task> install,
+        string verb,
+        bool silent)
+    {
+        if (_ocrComponent is null || IsOcrComponentBusy)
+        {
+            return;
+        }
+
         IsOcrComponentBusy = true;
-        ErrorMessage = string.Empty;
-        OcrDownloadStatus = "正在安装 OCR 组件…";
+        if (!silent)
+        {
+            ErrorMessage = string.Empty;
+        }
+
+        OcrDownloadStatus = verb == "下载" ? "正在准备下载…" : "正在安装 OCR 组件…";
         RefreshOcrComponentStatus();
         try
         {
             var progress = new Progress<PdfOcrComponentProgress>(update => OcrDownloadStatus = update.Message);
-            await Task.Run(() => _ocrComponent.InstallFromFileAsync(archive, progress, CancellationToken.None));
+            await Task.Run(() => install(progress, CancellationToken.None));
             OcrDownloadStatus = string.Empty;
             StatusMessage = "OCR 组件已就绪，重新运行即可识别扫描页。";
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            OcrDownloadStatus = $"安装失败：{exception.Message}";
-            ErrorMessage = OcrDownloadStatus;
+            OcrDownloadStatus = $"{verb}失败：{exception.Message}";
+            if (!silent)
+            {
+                ErrorMessage = OcrDownloadStatus;
+            }
         }
         finally
         {
             IsOcrComponentBusy = false;
             RefreshOcrComponentStatus();
         }
+    }
+
+    /// <summary>
+    /// 完整版安装包把组件放在安装目录里：工具一打开就默默装好，用户不需要先点按钮。
+    /// 安装失败只记在面板上，不打断其他操作。
+    /// </summary>
+    private Task EnsureBundledOcrInstalledAsync()
+    {
+        if (_ocrComponent is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var status = _ocrComponent.GetStatus();
+        if (status.State != PdfOcrComponentState.Missing || !status.IsBundled)
+        {
+            return Task.CompletedTask;
+        }
+
+        return InstallOcrAsync(
+            (progress, token) => _ocrComponent.InstallAsync(progress, token),
+            "安装",
+            silent: true);
     }
 
     private void RefreshOcrComponentStatus()
@@ -997,7 +1035,9 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         if (status.DownloadBytes > 0)
         {
             var megabytes = Math.Max(1, status.DownloadBytes / (1024 * 1024));
-            OcrDownloadButtonText = $"下载 OCR 组件（约 {megabytes} MB）";
+            OcrDownloadButtonText = status.IsBundled
+                ? "安装 OCR 组件（安装包自带）"
+                : $"下载 OCR 组件（约 {megabytes} MB）";
         }
     }
 

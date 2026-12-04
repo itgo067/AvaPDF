@@ -1,3 +1,4 @@
+using AvaPDF.Application.Abstractions;
 using AvaPDF.Application.Operations;
 using AvaPDF.Desktop.Services;
 using AvaPDF.Domain;
@@ -79,7 +80,8 @@ public partial class MainWindowViewModel : ObservableObject
         IPdfFormInspector? formInspector = null,
         IPdfBookmarkInspector? bookmarkInspector = null,
         IPdfSignatureInspector? signatureInspector = null,
-        IToolPreferencesService? toolPreferences = null)
+        IToolPreferencesService? toolPreferences = null,
+        IPdfOcrComponentInstaller? ocrComponent = null)
     {
         _toolPreferences = toolPreferences;
         _themeService = themeService;
@@ -107,7 +109,7 @@ public partial class MainWindowViewModel : ObservableObject
             new ThemeOption(AppThemeMode.Dark, "暗色模式", "☾")
         ];
         _selectedThemeOption = ThemeOptions.Single(option => option.Mode == themeService.CurrentMode);
-        Workspace = new ToolWorkspaceViewModel(jobs, dialogs, shell, rotationInspector, formInspector, bookmarkInspector, signatureInspector);
+        Workspace = new ToolWorkspaceViewModel(jobs, dialogs, shell, rotationInspector, formInspector, bookmarkInspector, signatureInspector, ocrComponent);
         _selectedTool = Tools[0];
         Workspace.Configure(_selectedTool);
         // 初始默认工具不算“最近使用”：只有用户真的选了工具（包括启动参数指定）才记录。

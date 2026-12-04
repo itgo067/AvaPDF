@@ -67,7 +67,7 @@ public sealed class PaddleSharpPdfOcrEngine : IPdfOcrEngine, IDisposable
         var layout = PdfOcrLayout.FromOptions(_options);
         if (!layout.IsInstalled)
         {
-            throw new PdfOcrUnavailableException("OCR 组件尚未下载，扫描件页已跳过。");
+            throw new PdfOcrUnavailableException("OCR 组件尚未安装，扫描件页已跳过。");
         }
 
         try
