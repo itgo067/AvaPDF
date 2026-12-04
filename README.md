@@ -43,7 +43,7 @@ powershell -File eng/publish-desktop.ps1
 
 Windows 安装包与右键菜单见 [docs/WINDOWS_INSTALLER.md](docs/WINDOWS_INSTALLER.md)（安装包有精简版与**自带 OCR 组件的完整版**两种），动态菜单与快速任务设计见 [docs/SHELL_MENU.md](docs/SHELL_MENU.md)。MSIX／商店版的独立打包边界见 [docs/MSIX_PACKAGING.md](docs/MSIX_PACKAGING.md)：**商店版不包含传统右键菜单，Inno Setup 版继续保留**。
 
-Linux 桌面 GUI 包（DEB/AppImage）自 0.4.2 起暂停自动发布（做法与历史取舍见 [docs/LINUX_PACKAGING.md](docs/LINUX_PACKAGING.md)）；Linux 方向转向 **Blazor Server 的 Web 宿主**：可行性调研见 [docs/WEB_HOST_RESEARCH.md](docs/WEB_HOST_RESEARCH.md)，部署到懒猫微服（LPK 容器、持久目录、身份头）见 [docs/WEB_DEPLOY_LAZYCAT.md](docs/WEB_DEPLOY_LAZYCAT.md)，UI 库选型见 [docs/WEB_UI_LIBRARIES.md](docs/WEB_UI_LIBRARIES.md)。需要旧式桌面包时仍可手动运行 `linux-packages.yml`。
+Linux 桌面 GUI 包（DEB/AppImage）自 0.4.2 起暂停自动发布（做法与历史取舍见 [docs/LINUX_PACKAGING.md](docs/LINUX_PACKAGING.md)）；Linux 方向转向 **Blazor Server 的 Web 宿主**：可行性调研见 [docs/WEB_HOST_RESEARCH.md](docs/WEB_HOST_RESEARCH.md)，UI 库选型见 [docs/WEB_UI_LIBRARIES.md](docs/WEB_UI_LIBRARIES.md)。需要旧式桌面包时仍可手动运行 `linux-packages.yml`。
 
 ## 项目结构
 

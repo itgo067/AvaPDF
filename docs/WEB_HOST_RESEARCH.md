@@ -145,7 +145,6 @@ Browser ──HTTP 上传──► /api/uploads        （流式落盘、限额�
 
 ## 十一、部署与选型（单独成文）
 
-- 部署到懒猫微服：微服上跑的是 **LPK（lzcapp）容器应用**，不是裸 docker-compose。manifest 字段、镜像设计、`/lzcapp/var` 持久化、WebSocket 头修正、身份头 `X-HC-User-ID`、以及必须实测的上传体积与健康检测见 [WEB_DEPLOY_LAZYCAT.md](WEB_DEPLOY_LAZYCAT.md)。
 - UI 组件库选型：版本/许可/活跃度对比与推荐（MudBlazor 首选，Radzen / Fluent UI 备选）见 [WEB_UI_LIBRARIES.md](WEB_UI_LIBRARIES.md)。
 
 ## 参考资料

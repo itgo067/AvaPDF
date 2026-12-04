@@ -58,7 +58,7 @@ PDF 工作通过 `Task.Run` 移出 UI 线程，并传递取消令牌与进度。
 
 ## 后续 Web 宿主
 
-已选定方向：**Blazor Server（ASP.NET Core + Interactive Server）**，形态是「薄 UI + 独立上传/下载端点 + 有界后台工作队列」。完整的可行性调研、官方约束（SignalR 消息上限、文件上传默认 500 KB 上限、粘性会话、Native AOT 不支持）、容量估算与验证计划见 [WEB_HOST_RESEARCH.md](WEB_HOST_RESEARCH.md)；部署到懒猫微服（LPK、镜像、`/lzcapp/var`、身份头）见 [WEB_DEPLOY_LAZYCAT.md](WEB_DEPLOY_LAZYCAT.md)；UI 库对比与选型见 [WEB_UI_LIBRARIES.md](WEB_UI_LIBRARIES.md)。
+已选定方向：**Blazor Server（ASP.NET Core + Interactive Server）**，形态是「薄 UI + 独立上传/下载端点 + 有界后台工作队列」。完整的可行性调研、官方约束（SignalR 消息上限、文件上传默认 500 KB 上限、粘性会话、Native AOT 不支持）、容量估算与验证计划见 [WEB_HOST_RESEARCH.md](WEB_HOST_RESEARCH.md)；UI 库对比与选型见 [WEB_UI_LIBRARIES.md](WEB_UI_LIBRARIES.md)。
 
 建议新增 `AvaPDF.Web`，只引用 Application 与 OfficeIMO 适配项目：
 
