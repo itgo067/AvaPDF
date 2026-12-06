@@ -8,9 +8,9 @@ namespace AvaPDF.Tests;
 
 /// <summary>
 /// Refreshing the page used to be harmless but pointless: the job kept running on the server while
-/// the browser lost every way to reach it. These tests pin the recovery data: the index survives a
-/// restart, finished results stay reachable, and work that was running is reported as interrupted
-/// instead of silently vanishing.
+/// the browser lost every way to reach it. These tests pin the recovery data: finished results
+/// survive a restart, and work that was running is re-queued when its inputs are still on disk -
+/// otherwise it is reported as interrupted instead of silently vanishing.
 /// </summary>
 public sealed class WebJobStoreTests : IDisposable
 {
@@ -37,16 +37,34 @@ public sealed class WebJobStoreTests : IDisposable
         Assert.Equal("完成", snapshot.Message);
         Assert.Contains("result.txt", snapshot.Outputs);
         Assert.Contains(restarted.Recent(5), recent => recent.Id == snapshot.Id);
+        Assert.Empty(restarted.TakeResumable());
     }
 
     [Fact]
-    public async Task Job_that_was_running_is_reported_as_interrupted()
+    public async Task Running_job_is_requeued_when_its_uploads_still_exist()
     {
-        var jobId = await CreateAndStartAsync();
+        var (jobId, _) = await CreateAndStartAsync();
 
         var restarted = new JobRegistry(_store);
-        var snapshot = restarted.Get(jobId)!.Snapshot();
 
+        var ticket = Assert.Single(restarted.TakeResumable());
+        Assert.Equal(jobId, ticket.Id);
+        Assert.Equal(PdfOperationKind.ExtractText, ticket.Kind);
+        Assert.Equal("1-3", ticket.Parameters.PageRanges);
+        Assert.Equal(JobStatus.Queued, restarted.Get(jobId)!.Snapshot().Status);
+        Assert.Empty(restarted.TakeResumable());
+    }
+
+    [Fact]
+    public async Task Running_job_is_interrupted_when_its_uploads_are_gone()
+    {
+        var (jobId, _) = await CreateAndStartAsync();
+        File.Delete(_storedUpload!.Path);
+
+        var restarted = new JobRegistry(_store);
+
+        Assert.Empty(restarted.TakeResumable());
+        var snapshot = restarted.Get(jobId)!.Snapshot();
         Assert.Equal(JobStatus.Interrupted, snapshot.Status);
         Assert.Contains("中断", snapshot.Message);
     }
@@ -64,6 +82,8 @@ public sealed class WebJobStoreTests : IDisposable
         Assert.Empty(restarted.Recent(5));
     }
 
+    private StoredUpload? _storedUpload;
+
     private async Task<string> CreateAndFinishAsync()
     {
         var registry = new JobRegistry(_store);
@@ -74,13 +94,16 @@ public sealed class WebJobStoreTests : IDisposable
         return record.Id;
     }
 
-    private async Task<string> CreateAndStartAsync()
+    private async Task<(string JobId, JobParameters Parameters)> CreateAndStartAsync()
     {
         var registry = new JobRegistry(_store);
-        var record = registry.Create(PdfOperationKind.ExtractText, [await StoreAsync("in.pdf")], new JobParameters());
+        var upload = await StoreAsync("in.pdf");
+        _storedUpload = upload;
+        var parameters = new JobParameters { PageRanges = "1-3" };
+        var record = registry.Create(PdfOperationKind.ExtractText, [upload], parameters);
         registry.Start(record);
         registry.Progress(record, 40, "正在识别");
-        return record.Id;
+        return (record.Id, parameters);
     }
 
     private async Task<StoredUpload> StoreAsync(string name)

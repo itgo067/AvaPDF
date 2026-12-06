@@ -48,6 +48,8 @@ builder.Services.AddSingleton<LocalFileStore>();
 builder.Services.AddSingleton<JobRegistry>();
 builder.Services.AddSingleton<JobQueue>();
 builder.Services.AddSingleton<JobRequestFactory>();
+// 先重新排队上次未完成的任务，再让 worker 开始读队列。
+builder.Services.AddHostedService<JobResumeService>();
 builder.Services.AddHostedService<JobWorker>();
 builder.Services.AddHostedService<CleanupService>();
 

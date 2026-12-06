@@ -5,9 +5,10 @@ using AvaPDF.Web.Storage;
 namespace AvaPDF.Web.Jobs;
 
 /// <summary>
-/// On-disk index of jobs, so a browser refresh or a service restart does not orphan finished work.
-/// Progress is deliberately not persisted: after a restart a running job can only be reported as
-/// interrupted, and live progress always comes from the in-memory registry.
+/// On-disk index of jobs. It stores everything needed to keep a finished job reachable after a
+/// refresh or a restart, and everything needed to <em>resume</em> one that was still running: the
+/// tool kind, its parameters and which uploads fed it. Live progress is not persisted - that always
+/// comes from the in-memory registry.
 /// </summary>
 public sealed class JobStore
 {
@@ -29,49 +30,47 @@ public sealed class JobStore
         Load();
     }
 
-    /// <summary>Reads the index and turns "was running when we stopped" into an honest interrupted state.</summary>
+    /// <summary>Everything the index knows, newest first. Interpreting "was running" is the registry's job.</summary>
     public IReadOnlyList<JobIndexEntry> Restore()
     {
         lock (_gate)
         {
-            var interrupted = false;
-            foreach (var entry in _entries.Values)
-            {
-                if (entry.Status is nameof(JobStatus.Queued) or nameof(JobStatus.Running))
-                {
-                    entry.Status = nameof(JobStatus.Interrupted);
-                    entry.Message = "服务重启，任务已中断，请重新提交。";
-                    entry.Percent = null;
-                    interrupted = true;
-                }
-            }
-
-            if (interrupted)
-            {
-                Flush();
-            }
-
             return _entries.Values
                 .OrderByDescending(entry => entry.CreatedAt)
                 .ToArray();
         }
     }
 
-    public void Save(JobSnapshot snapshot)
+    /// <param name="resumable">
+    /// False drops the parameters and file references: the job can no longer be re-submitted, so it
+    /// must not look resumable after a restart.
+    /// </param>
+    public void Save(JobRecord record, bool resumable = true)
     {
+        var snapshot = record.Snapshot();
         lock (_gate)
         {
-            _entries[snapshot.Id] = new JobIndexEntry
+            _entries[record.Id] = new JobIndexEntry
             {
-                Id = snapshot.Id,
-                Kind = snapshot.Kind.ToString(),
+                Id = record.Id,
+                Kind = record.Kind.ToString(),
                 Status = snapshot.Status.ToString(),
                 Percent = snapshot.Percent,
                 Message = snapshot.Message,
                 Error = snapshot.Error,
                 Outputs = [.. snapshot.Outputs],
                 Warnings = [.. snapshot.Warnings],
-                CreatedAt = snapshot.CreatedAt
+                CreatedAt = snapshot.CreatedAt,
+                Parameters = resumable ? record.Parameters : null,
+                Files = resumable
+                    ? record.Files.Select(file => new StoredFileEntry
+                    {
+                        Id = file.Id,
+                        Name = file.Name,
+                        Path = file.Path,
+                        Length = file.Length
+                    }).ToList()
+                    : null
             };
             Flush();
         }
@@ -156,4 +155,23 @@ public sealed class JobIndexEntry
     public List<string> Warnings { get; set; } = [];
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Present while the job can still be re-submitted after a restart.</summary>
+    public JobParameters? Parameters { get; set; }
+
+    public List<StoredFileEntry>? Files { get; set; }
+}
+
+/// <summary>One uploaded input, persisted so a resumed job can reopen the same bytes.</summary>
+public sealed class StoredFileEntry
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string Path { get; set; } = string.Empty;
+
+    public long Length { get; set; }
+
+    public StoredUpload ToUpload() => new(Id, Name, Path, Length);
 }
