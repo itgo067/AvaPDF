@@ -1,14 +1,30 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-07
 
-尚未发布。这里只累积无需单独发版的改动（发布流程、文档等），待下一次有代码变动时并入新版本章节，不占用独立版本号。
+### 新增
+
+- 新增 Web 版 **`src/AvaPDF.Web`**（Blazor Server + MudBlazor）：上传 → 选工具 → 后台执行 → 下载结果。29 个桌面工具全部接入；上传流式落盘，任务走有界队列交给 worker，Blazor 电路只负责界面，断线不杀任务。
+- Web 界面：分类折叠的工具导航 + 搜索、最近任务列表、明暗主题、手机端工具面板折叠；「填写表单」按字段渲染控件、「编辑书签」读取大纲后逐行编辑，不再要求手写 JSON。
+- 任务可恢复：URL 带任务 id（`/?job=<id>`），刷新或分享链接都能回到同一任务；磁盘索引 `jobs/index.json` 让已完成任务在重启后仍可下载，重启时仍在运行的任务会自动重新排队；OCR 再按页断点续跑，已识别的页不再重算。
+- OCR 支持 Linux：组件按运行时打包（`win-x64` / `linux-x64`），Linux 通过按路径预加载原生库，并明确 `libgomp1` 依赖；Docker 镜像构建阶段自行产出组件并拷进 `/app/ocr/v1`，容器开箱即可识别扫描件。
+- 结果卡片补充耗时与「打包下载（zip）」（多结果时流式打包）。
+
+### 改进
+
+- 静态资源改由 `MapStaticAssets` 提供：构建期 Brotli 预压缩（MudBlazor CSS 638 KB → 43.5 KB）并带 ETag 复用。
+- 上传端点改为流式 multipart 直写磁盘，60 MB 上传约 0.8 s；单文件上限与单请求总量分开校验。
+- 任务队列长度可配置，队列满时立即返回 503 而不是挂起请求。
+- OCR 预热做成可选（默认关闭）：实测启动要多花 9.4 s，首个扫描页只省约 1 s。
+
+### 修复
+
+- 进度回调在任务完成后仍会到达，可能把最终结果文案覆盖成最后一句进度语。
+- 入队时机不当会让 worker 先于任务记录创建取走 ticket，任务被当成“不存在”静默丢弃。
 
 ### 文档
 
-- 新增 `docs/WEB_HOST_RESEARCH.md`：Blazor Server 作为 Web 宿主的可行性调研。包含官方约束（SignalR 32 KB 消息上限、`OpenReadStream` 默认 500 KB、粘性会话、Blazor Server 不支持 Native AOT）、推荐架构（薄 UI + 上传/下载端点 + 有界工作队列）、按 OCR 实测数据算出的并发容量、需要改动的现有代码、风险清单与 1–2 天验证计划。
-- 新增 `docs/WEB_UI_LIBRARIES.md`：Blazor UI 库选型，附 2026-12-04 的 NuGet 版本、许可与下载量对比；推荐 MudBlazor（MIT、44 M 下载、月更），备选 Radzen（更轻）与 Fluent UI（与桌面观感一致），并列出 Server 模式下的交互/上传/本地化注意点。
-- `docs/ARCHITECTURE.md` 的「后续 Web 宿主」改为已定方向与具体约束，`README` 与 `docs/LINUX_PACKAGING.md` 的 Linux 说明指向该调研。
+- 新增 `docs/WEB_HOST_RESEARCH.md`（Blazor Server 宿主的约束、容量与验证计划）与 `docs/WEB_UI_LIBRARIES.md`（UI 库选型对比）；`docs/ARCHITECTURE.md` 的 Web 宿主章节更新为已定方向。
 
 ## [0.4.3] - 2026-12-04
 
