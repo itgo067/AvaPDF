@@ -51,7 +51,11 @@ public sealed class JobRequestFactory(LocalFileStore store)
                 p.JpegQuality,
                 p.PreferGrayscale,
                 output),
-            PdfOperationKind.ExtractText => new ExtractTextPdfRequest(source, Optional(p.PageRanges), output),
+            PdfOperationKind.ExtractText => new ExtractTextPdfRequest(
+                source,
+                Optional(p.PageRanges),
+                output,
+                output as IPdfOcrCheckpointStore),
             PdfOperationKind.PdfToImage => new PdfToImageRequest(
                 source,
                 Optional(p.PageRanges),

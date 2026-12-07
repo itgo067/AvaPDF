@@ -48,9 +48,29 @@ public sealed class ExtractTextPdfHandler : PdfOperationHandler<ExtractTextPdfRe
 
         var warnings = new List<string>();
         var scanned = pages.Where(page => page.NeedsOcr).ToList();
+        var checkpoints = request.Checkpoints;
+        var pending = new List<PageText>();
         var recognized = 0;
+        foreach (var page in scanned)
+        {
+            if (checkpoints?.TryGetPage(page.PageNumber) is { } cached)
+            {
+                // 上次跑到一半的页：直接用已保存的识别结果，不再渲染和推理。
+                page.Text = cached;
+                if (cached.Length > 0)
+                {
+                    page.Recognized = true;
+                    recognized++;
+                }
+
+                continue;
+            }
+
+            pending.Add(page);
+        }
+
         string? unavailable = null;
-        if (scanned.Count > 0)
+        if (pending.Count > 0)
         {
             if (_ocrEngine is null)
             {
@@ -60,7 +80,10 @@ public sealed class ExtractTextPdfHandler : PdfOperationHandler<ExtractTextPdfRe
             {
                 (recognized, unavailable) = RecognizeScans(
                     document,
-                    scanned,
+                    pending,
+                    recognized,
+                    scanned.Count,
+                    checkpoints,
                     progress,
                     warnings,
                     cancellationToken);
@@ -97,20 +120,23 @@ public sealed class ExtractTextPdfHandler : PdfOperationHandler<ExtractTextPdfRe
     /// <summary>Renders one scan at a time so a long scan never holds every page bitmap at once.</summary>
     private (int Recognized, string? Unavailable) RecognizeScans(
         PdfDocument document,
-        List<PageText> scanned,
+        List<PageText> pending,
+        int alreadyRecognized,
+        int totalScanned,
+        IPdfOcrCheckpointStore? checkpoints,
         IProgress<PdfOperationProgress>? progress,
         List<string> warnings,
         CancellationToken cancellationToken)
     {
-        var recognized = 0;
-        for (var index = 0; index < scanned.Count; index++)
+        var recognized = alreadyRecognized;
+        for (var index = 0; index < pending.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var page = scanned[index];
+            var page = pending[index];
             OfficePdf.Report(
                 progress,
-                20 + (65.0 * index / scanned.Count),
-                $"正在识别第 {index + 1}/{scanned.Count} 页扫描页");
+                20 + (65.0 * (totalScanned - pending.Count + index) / totalScanned),
+                $"正在识别第 {index + 1}/{pending.Count} 页未处理的扫描页");
 
             var image = RenderPage(document, page.PageNumber, page.OcrDpi, warnings, cancellationToken);
             if (image is null)
@@ -121,6 +147,8 @@ public sealed class ExtractTextPdfHandler : PdfOperationHandler<ExtractTextPdfRe
             try
             {
                 var result = _ocrEngine!.Recognize(image, cancellationToken);
+                // 空白页也记下来，否则重启后会重复渲染和推理这一页。
+                checkpoints?.SavePage(page.PageNumber, result.Text);
                 if (string.IsNullOrWhiteSpace(result.Text))
                 {
                     warnings.Add($"第 {page.PageNumber} 页没有识别到文字。");

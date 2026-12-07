@@ -82,6 +82,27 @@ public sealed class WebJobStoreTests : IDisposable
         Assert.Empty(restarted.Recent(5));
     }
 
+    [Fact]
+    public async Task Job_output_target_keeps_checkpoints_out_of_the_results()
+    {
+        var directory = Path.Combine(_root, "jobdir");
+        Directory.CreateDirectory(directory);
+        var target = new JobOutputTarget(directory);
+
+        target.SavePage(3, "识别结果");
+        await using (var output = await target.OpenWriteAsync("result.txt", CancellationToken.None))
+        {
+            await output.WriteAsync("ok"u8.ToArray());
+        }
+
+        Assert.Equal("识别结果", target.TryGetPage(3));
+        Assert.Null(target.TryGetPage(2));
+        Assert.Single(target.CreatedPaths);
+        // 断点在子目录里，所以顶层结果目录（打包与下载看的范围）仍然只有一个文件。
+        Assert.Single(Directory.EnumerateFiles(directory));
+        Assert.True(File.Exists(Path.Combine(directory, "ocr-pages", "0003.txt")));
+    }
+
     private StoredUpload? _storedUpload;
 
     private async Task<string> CreateAndFinishAsync()

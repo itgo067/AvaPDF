@@ -42,6 +42,41 @@ public sealed class OcrExtractionTests
     }
 
     [Fact]
+    public async Task Cached_pages_are_not_recognised_again()
+    {
+        var output = new MemoryOutputTarget();
+        var engine = new FakeOcrEngine("新识别的文字");
+        var checkpoints = new FakeCheckpoints();
+        checkpoints.SavePage(2, "上次跑完的识别结果");
+
+        var result = await new ExtractTextPdfHandler(engine).HandleAsync(
+            new ExtractTextPdfRequest(Source("mixed.pdf", CreateMixedPdf()), null, output, checkpoints),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(0, engine.Calls);
+        var text = Encoding.UTF8.GetString(output.Files[result.OutputFiles[0]]);
+        Assert.Contains("第 2 页（OCR）", text);
+        Assert.Contains("上次跑完的识别结果", text);
+        Assert.DoesNotContain("新识别的文字", text);
+    }
+
+    [Fact]
+    public async Task Recognised_text_is_written_to_the_checkpoint_store()
+    {
+        var output = new MemoryOutputTarget();
+        var checkpoints = new FakeCheckpoints();
+
+        await new ExtractTextPdfHandler(new FakeOcrEngine("扫描件里的文字")).HandleAsync(
+            new ExtractTextPdfRequest(Source("mixed.pdf", CreateMixedPdf()), null, output, checkpoints),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal("扫描件里的文字", checkpoints.TryGetPage(2));
+        Assert.Null(checkpoints.TryGetPage(1));
+    }
+
+    [Fact]
     public async Task Extract_text_reports_scans_when_no_ocr_engine_is_registered()
     {
         var output = new MemoryOutputTarget();
@@ -225,6 +260,16 @@ public sealed class OcrExtractionTests
 
             return new PdfOcrResult(_text!, 0.9);
         }
+    }
+
+    private sealed class FakeCheckpoints : IPdfOcrCheckpointStore
+    {
+        private readonly Dictionary<int, string> _pages = [];
+
+        public string? TryGetPage(int pageNumber) =>
+            _pages.TryGetValue(pageNumber, out var text) ? text : null;
+
+        public void SavePage(int pageNumber, string text) => _pages[pageNumber] = text;
     }
 
     private sealed class MemoryOutputTarget : IPdfOutputTarget

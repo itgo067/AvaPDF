@@ -105,10 +105,12 @@ public sealed record ImagesToPdfRequest(
     IReadOnlyList<IPdfSource> Sources,
     IPdfOutputTarget Output) : PdfOperationRequest(PdfOperationKind.ImagesToPdf, Output);
 
+/// <param name="Checkpoints">Optional page-level cache; when supplied, pages recognised by an earlier run are not redone.</param>
 public sealed record ExtractTextPdfRequest(
     IPdfSource Source,
     string? PageRanges,
-    IPdfOutputTarget Output) : SinglePdfRequest(PdfOperationKind.ExtractText, Source, Output);
+    IPdfOutputTarget Output,
+    IPdfOcrCheckpointStore? Checkpoints = null) : SinglePdfRequest(PdfOperationKind.ExtractText, Source, Output);
 
 /// <summary>Image formats offered when exporting pages; kept small on purpose.</summary>
 public enum PdfImageExportFormat
