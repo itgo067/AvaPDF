@@ -182,6 +182,50 @@ app.MapGet("/api/jobs/{id}/files/{name}", (string id, string name, LocalFileStor
         : Results.NotFound();
 });
 
+// 一次任务有多个结果时打包下载：流式写 zip，不把结果读进内存。
+app.MapGet("/api/jobs/{id}/download.zip", (string id, LocalFileStore store, HttpContext context) =>
+{
+    if (!Guid.TryParseExact(id, "N", out _))
+    {
+        return Results.NotFound();
+    }
+
+    var directory = Path.Combine(store.JobsRoot, id);
+    if (!Directory.Exists(directory))
+    {
+        return Results.NotFound();
+    }
+
+    var files = Directory.EnumerateFiles(directory)
+        .OrderBy(path => path, StringComparer.Ordinal)
+        .ToArray();
+    if (files.Length == 0)
+    {
+        return Results.NotFound();
+    }
+
+    // ZipArchive 在写入条目描述符时用的是同步写；Kestrel 默认禁用，只针对这个端点放开。
+    context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpBodyControlFeature>()!.AllowSynchronousIO = true;
+
+    return Results.Stream(
+        async output =>
+        {
+            using var archive = new System.IO.Compression.ZipArchive(
+                output,
+                System.IO.Compression.ZipArchiveMode.Create,
+                leaveOpen: true);
+            foreach (var file in files)
+            {
+                var entry = archive.CreateEntry(Path.GetFileName(file), System.IO.Compression.CompressionLevel.Fastest);
+                await using var source = File.OpenRead(file);
+                await using var target = entry.Open();
+                await source.CopyToAsync(target);
+            }
+        },
+        "application/zip",
+        $"{id}-results.zip");
+});
+
 app.Run();
 
 internal sealed record UploadedFileDto(string Id, string Name, long Length);

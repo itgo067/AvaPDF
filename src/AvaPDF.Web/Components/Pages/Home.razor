@@ -15,7 +15,12 @@
 
 <MudGrid Spacing="4">
     <MudItem xs="12" md="4" lg="3">
-        <MudPaper Class="pa-3" Elevation="1">
+        <MudButton Class="tool-toggle mb-2" Variant="Variant.Outlined" Size="Size.Small" FullWidth="true"
+                   StartIcon="@Icons.Material.Filled.Menu" OnClick="@(() => navOpen = !navOpen)">
+            工具：@CurrentTool.Name
+        </MudButton>
+
+        <MudPaper Class="@NavPanelClass" Elevation="1">
             <MudTextField T="string" @bind-Value="search" Immediate="true" Clearable="true"
                           Placeholder="搜索工具" Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search"
@@ -501,6 +506,10 @@
                             @StatusText(job.Status)
                         </MudChip>
                         <MudText Typo="Typo.body2">@job.Message</MudText>
+                        @if (Duration(job) is { } duration)
+                        {
+                            <MudText Typo="Typo.caption" Class="muted">耗时 @duration</MudText>
+                        }
                     </div>
 
                     @if (job.Percent is { } percent)
@@ -525,6 +534,15 @@
                                 </MudListItem>
                             }
                         </MudList>
+
+                        @if (job.Outputs.Count > 1)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Class="mt-2"
+                                       StartIcon="@Icons.Material.Filled.Download"
+                                       Href="@($"/api/jobs/{job.Id}/download.zip")">
+                                打包下载（@job.Outputs.Count 个文件）
+                            </MudButton>
+                        }
                     }
 
                     @if (job.Warnings.Count > 0)
@@ -550,7 +568,12 @@
         .ToArray();
 
     private readonly List<StoredUpload> uploads = [];
+    private const string StateKey = "avapdf.web.state";
+
     private IReadOnlyList<JobSnapshot> recentJobs = [];
+    private bool navOpen;
+    private string NavPanelClass => navOpen ? "pa-3 tool-panel open" : "pa-3 tool-panel";
+    private string? lastSavedState;
 
     /// <summary>任务 id 走 URL，刷新或直接打开链接都能回到同一个任务。</summary>
     [Microsoft.AspNetCore.Components.SupplyParameterFromQuery(Name = "job")]
@@ -627,18 +650,82 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || string.IsNullOrWhiteSpace(JobId))
+        if (!RendererInfo.IsInteractive)
         {
             return;
         }
 
-        if (Registry.Get(JobId) is { } record)
+        if (firstRender)
         {
-            await ShowJobAsync(record);
+            await RestoreStateAsync();
+
+            if (!string.IsNullOrWhiteSpace(JobId))
+            {
+                if (Registry.Get(JobId) is { } record)
+                {
+                    await ShowJobAsync(record);
+                }
+                else
+                {
+                    await ShowOrphanedAsync(JobId);
+                }
+            }
         }
-        else
+
+        await PersistStateAsync();
+    }
+
+    /// <summary>刷新后回到上次的工具与参数；存在浏览器里，不加重服务端状态。</summary>
+    private async Task RestoreStateAsync()
+    {
+        try
         {
-            await ShowOrphanedAsync(JobId);
+            var json = await JS.InvokeAsync<string?>("localStorage.getItem", StateKey);
+            var saved = string.IsNullOrWhiteSpace(json)
+                ? null
+                : System.Text.Json.JsonSerializer.Deserialize<SavedState>(json);
+            if (saved is null)
+            {
+                return;
+            }
+
+            if (saved.Form is not null)
+            {
+                form = saved.Form;
+            }
+
+            if (Enum.TryParse<PdfOperationKind>(saved.Tool, ignoreCase: true, out var savedKind)
+                && WebTools.Supported.Contains(savedKind))
+            {
+                kind = savedKind;
+                expandedGroups.Add(CurrentTool.Category);
+            }
+
+            lastSavedState = json;
+            StateHasChanged();
+        }
+        catch (Exception)
+        {
+            // 浏览器禁用存储或 JSON 损坏时按默认值来，不影响使用。
+        }
+    }
+
+    private async Task PersistStateAsync()
+    {
+        try
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(new SavedState { Tool = kind.ToString(), Form = form });
+            if (string.Equals(json, lastSavedState, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            lastSavedState = json;
+            await JS.InvokeVoidAsync("localStorage.setItem", StateKey, json);
+        }
+        catch (Exception)
+        {
+            // 同上：状态恢复只是便利。
         }
     }
 
@@ -961,6 +1048,26 @@
     }
 
     private static string ToolName(PdfOperationKind kind) => PdfToolCatalog.Get(kind).Name;
+
+    private static string? Duration(JobSnapshot snapshot)
+    {
+        if (snapshot.StartedAt is not { } started || snapshot.FinishedAt is not { } finished)
+        {
+            return null;
+        }
+
+        var seconds = (finished - started).TotalSeconds;
+        return seconds < 60
+            ? $"{seconds:F1} 秒"
+            : $"{(int)(seconds / 60)} 分 {seconds % 60:F0} 秒";
+    }
+
+    private sealed class SavedState
+    {
+        public string? Tool { get; set; }
+
+        public JobParameters? Form { get; set; }
+    }
 
     private static string StatusText(JobStatus status) => status switch
     {

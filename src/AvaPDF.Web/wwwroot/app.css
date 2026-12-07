@@ -138,3 +138,22 @@
 .recent-status.interrupted {
     color: var(--mud-palette-warning);
 }
+
+/* 窄屏把工具面板收起来，只留一个“工具：当前工具”的开关，避免表单被推到很下面。 */
+.tool-toggle {
+    display: none;
+}
+
+@media (max-width: 959.98px) {
+    .tool-toggle {
+        display: inline-flex;
+    }
+
+    .tool-panel {
+        display: none;
+    }
+
+    .tool-panel.open {
+        display: block;
+    }
+}

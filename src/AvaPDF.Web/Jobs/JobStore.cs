@@ -61,6 +61,8 @@ public sealed class JobStore
                 Outputs = [.. snapshot.Outputs],
                 Warnings = [.. snapshot.Warnings],
                 CreatedAt = snapshot.CreatedAt,
+                StartedAt = snapshot.StartedAt,
+                FinishedAt = snapshot.FinishedAt,
                 Parameters = resumable ? record.Parameters : null,
                 Files = resumable
                     ? record.Files.Select(file => new StoredFileEntry
@@ -155,6 +157,10 @@ public sealed class JobIndexEntry
     public List<string> Warnings { get; set; } = [];
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset? StartedAt { get; set; }
+
+    public DateTimeOffset? FinishedAt { get; set; }
 
     /// <summary>Present while the job can still be re-submitted after a restart.</summary>
     public JobParameters? Parameters { get; set; }

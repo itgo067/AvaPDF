@@ -31,7 +31,9 @@ public sealed record JobSnapshot(
     string? Error,
     IReadOnlyList<string> Outputs,
     IReadOnlyList<string> Warnings,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? StartedAt = null,
+    DateTimeOffset? FinishedAt = null);
 
 /// <summary>Progress and result of one job. Safe to read from the UI thread while a worker writes.</summary>
 public sealed class JobRecord
@@ -43,6 +45,8 @@ public sealed class JobRecord
     private double? _percent;
     private string _message = "排队中…";
     private string? _error;
+    private DateTimeOffset? _startedAt;
+    private DateTimeOffset? _finishedAt;
 
     public JobRecord(
         string id,
@@ -92,6 +96,8 @@ public sealed class JobRecord
             _outputs.AddRange(snapshot.Outputs);
             _warnings.Clear();
             _warnings.AddRange(snapshot.Warnings);
+            _startedAt = snapshot.StartedAt;
+            _finishedAt = snapshot.FinishedAt;
         }
     }
 
@@ -101,6 +107,7 @@ public sealed class JobRecord
         {
             _status = JobStatus.Running;
             _message = "正在处理…";
+            _startedAt ??= DateTimeOffset.UtcNow;
         }
     }
 
@@ -126,6 +133,8 @@ public sealed class JobRecord
             _status = JobStatus.Succeeded;
             _percent = 100;
             _message = message;
+            _startedAt ??= DateTimeOffset.UtcNow;
+            _finishedAt ??= DateTimeOffset.UtcNow;
             _outputs.Clear();
             _outputs.AddRange(outputs.Select(Path.GetFileName).OfType<string>());
             _warnings.Clear();
@@ -140,6 +149,8 @@ public sealed class JobRecord
             _status = JobStatus.Failed;
             _message = "处理失败";
             _error = error;
+            _startedAt ??= DateTimeOffset.UtcNow;
+            _finishedAt ??= DateTimeOffset.UtcNow;
         }
     }
 
@@ -156,7 +167,9 @@ public sealed class JobRecord
                 _error,
                 [.. _outputs],
                 [.. _warnings],
-                CreatedAt);
+                CreatedAt,
+                _startedAt,
+                _finishedAt);
         }
     }
 }

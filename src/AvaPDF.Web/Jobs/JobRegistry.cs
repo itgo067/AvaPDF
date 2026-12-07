@@ -122,7 +122,9 @@ public sealed class JobRegistry
                 wasRunning ? null : entry.Error,
                 [.. entry.Outputs],
                 [.. entry.Warnings],
-                entry.CreatedAt);
+                entry.CreatedAt,
+                entry.StartedAt,
+                entry.FinishedAt);
             var record = JobRecord.Restore(entry.Id, kind, directory, snapshot);
             _jobs[entry.Id] = record;
 
