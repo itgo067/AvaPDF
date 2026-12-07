@@ -108,6 +108,12 @@ public sealed class JobRecord
     {
         lock (_gate)
         {
+            // Progress<T> 的回调是异步投递的：任务结束后仍可能晚到，不能让它把最终结果文案盖掉。
+            if (_status is not (JobStatus.Queued or JobStatus.Running))
+            {
+                return;
+            }
+
             _percent = percent ?? _percent;
             _message = message;
         }

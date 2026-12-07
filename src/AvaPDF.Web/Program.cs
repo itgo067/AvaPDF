@@ -1,16 +1,17 @@
-using MudBlazor.Services;
-using AvaPDF.Domain;
 using AvaPDF.Converters.OfficeIMO;
+using AvaPDF.Domain;
 using AvaPDF.Images.Skia;
 using AvaPDF.Ocr.PaddleSharp;
 using AvaPDF.Pdf.OfficeIMO;
+using AvaPDF.Signing.OfficeIMO;
 using AvaPDF.Web;
 using AvaPDF.Web.Components;
 using AvaPDF.Web.Jobs;
-using AvaPDF.Signing.OfficeIMO;
 using AvaPDF.Web.Storage;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Net.Http.Headers;
+using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,64 +45,85 @@ builder.Services.AddPaddleSharpPdfOcr(options =>
     options.RootDirectory = ocrRoot;
     options.DownloadUrl = string.Empty;
 });
+
 builder.Services.AddSingleton<LocalFileStore>();
 builder.Services.AddSingleton<JobRegistry>();
 builder.Services.AddSingleton<JobQueue>();
 builder.Services.AddSingleton<JobRequestFactory>();
-// 先重新排队上次未完成的任务，再让 worker 开始读队列。
+
+// 启动顺序有意义：OCR 预热与“上次未完成任务的重新排队”都要先于 worker 读队列。
+builder.Services.AddHostedService<OcrWarmupService>();
 builder.Services.AddHostedService<JobResumeService>();
 builder.Services.AddHostedService<JobWorker>();
 builder.Services.AddHostedService<CleanupService>();
 
-// Kestrel 默认 30 MB，上传 PDF 必须显式放宽；表单同一条限制也要跟着改。
-builder.Services.Configure<KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = web.MaxUploadBytes);
-builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = web.MaxUploadBytes);
+// 请求体上限按“一次上传最多几个文件 × 单文件上限”给，单文件限制在读取时逐个判断。
+builder.Services.Configure<KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = web.MaxRequestBytes);
 
 var app = builder.Build();
 
-app.UseStaticFiles();
+// MapStaticAssets 会给带指纹的静态资源加长缓存并返回预压缩副本；UseStaticFiles 不做这些。
+app.MapStaticAssets();
 app.UseAntiforgery();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.MapGet("/healthz", () => Results.Text("ok"));
 
-// 上传：流式落盘，不经过 Blazor 电路，也不把文件读进内存。
+// 上传：multipart 边读边写，不经过表单缓冲，也不把文件读进内存。
 app.MapPost("/api/uploads", async (HttpRequest request, LocalFileStore store, WebOptions options, CancellationToken cancellationToken) =>
 {
-    if (!request.HasFormContentType)
+    if (!request.HasFormContentType
+        || !MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType)
+        || string.IsNullOrWhiteSpace(mediaType.Boundary.Value))
     {
         return Results.BadRequest(new { error = "需要 multipart/form-data 上传。" });
     }
 
-    var form = await request.ReadFormAsync(cancellationToken);
-    if (form.Files.Count == 0)
+    var boundary = HeaderUtilities.RemoveQuotes(mediaType.Boundary).Value!;
+    var reader = new MultipartReader(boundary, request.Body);
+    var files = new List<UploadedFileDto>();
+    long total = 0;
+    while (await reader.ReadNextSectionAsync(cancellationToken) is { } section)
     {
-        return Results.BadRequest(new { error = "没有收到文件。" });
-    }
-
-    if (form.Files.Count > options.MaxFilesPerUpload)
-    {
-        return Results.BadRequest(new { error = $"一次最多 {options.MaxFilesPerUpload} 个文件。" });
-    }
-
-    var files = new List<UploadedFileDto>(form.Files.Count);
-    foreach (var file in form.Files)
-    {
-        if (file.Length > options.MaxUploadBytes)
+        if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition)
+            || !disposition.IsFileDisposition())
         {
-            return Results.BadRequest(new { error = $"{file.FileName} 超过 {options.MaxUploadBytes / (1024 * 1024)} MB 限制。" });
+            continue;
         }
 
-        await using var content = file.OpenReadStream();
-        var stored = await store.SaveAsync(file.FileName, content, cancellationToken);
-        files.Add(new UploadedFileDto(stored.Id, stored.Name, stored.Length));
+        if (files.Count >= options.MaxFilesPerUpload)
+        {
+            return Results.BadRequest(new { error = $"一次最多 {options.MaxFilesPerUpload} 个文件。" });
+        }
+
+        var name = disposition.FileName.Value ?? "upload";
+        try
+        {
+            var stored = await store.SaveAsync(
+                name,
+                new LimitedReadStream(section.Body, options.MaxUploadBytes),
+                cancellationToken);
+            total += stored.Length;
+            if (total > options.MaxRequestBytes)
+            {
+                return Results.BadRequest(new { error = "本次上传总大小超过限制。" });
+            }
+
+            files.Add(new UploadedFileDto(stored.Id, stored.Name, stored.Length));
+        }
+        catch (UploadTooLargeException exception)
+        {
+            return Results.BadRequest(new { error = $"{name}：{exception.Message}" });
+        }
     }
 
-    return Results.Ok(new UploadResultDto(files));
+    return files.Count == 0
+        ? Results.BadRequest(new { error = "没有收到文件。" })
+        : Results.Ok(new UploadResultDto(files));
 });
 
-// 入队：UI 和脚本客户端走同一条路径，方便用 curl 冒烟测试。
-app.MapPost("/api/jobs", async (CreateJobDto body, LocalFileStore store, JobRegistry registry, JobQueue queue, CancellationToken cancellationToken) =>
+// 入队：UI 和脚本客户端走同一条路径，方便用 curl 冒烟测试。队列满时立刻回答 503，而不是挂起请求。
+app.MapPost("/api/jobs", (CreateJobDto body, LocalFileStore store, JobRegistry registry, JobQueue queue) =>
 {
     if (!Enum.TryParse<PdfOperationKind>(body.Kind, ignoreCase: true, out var kind))
     {
@@ -126,8 +148,17 @@ app.MapPost("/api/jobs", async (CreateJobDto body, LocalFileStore store, JobRegi
     }
 
     var parameters = body.Parameters ?? new JobParameters();
-    var record = registry.Create(kind, uploads, parameters);
-    await queue.EnqueueAsync(new JobTicket(record.Id, kind, uploads, parameters), cancellationToken);
+    var jobId = Guid.NewGuid().ToString("N");
+    // 先落记录再入队：worker 可能立刻取走 ticket，那时必须已经能查到它。
+    var record = registry.Create(kind, uploads, parameters, jobId);
+    if (!queue.TryEnqueue(new JobTicket(jobId, kind, uploads, parameters)))
+    {
+        registry.Fail(record, "队列已满，请稍后再试。");
+        return Results.Json(
+            new { error = "队列已满，请稍后再试。", jobId },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
     return Results.Ok(record.Snapshot());
 });
 
@@ -137,7 +168,6 @@ app.MapGet("/api/jobs/{id}", (string id, JobRegistry registry) =>
     return record is null ? Results.NotFound() : Results.Ok(record.Snapshot());
 });
 
-// 结果按索引下载：避免拼用户路径，也避免把文件字节穿过 SignalR。
 // 结果按文件名下载：不依赖注册表，也不依赖文件顺序；只要 job 目录里还有这个文件就能取。
 app.MapGet("/api/jobs/{id}/files/{name}", (string id, string name, LocalFileStore store) =>
 {

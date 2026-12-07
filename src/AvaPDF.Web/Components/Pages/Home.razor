@@ -753,8 +753,16 @@
                 bookmarkRows.Select(row => new { title = row.Title, level = row.Level, page = row.Page }).ToArray());
         }
 
-        var record = Registry.Create(kind, [.. uploads], form);
-        await Queue.EnqueueAsync(new JobTicket(record.Id, kind, [.. uploads], form), CancellationToken.None);
+        var jobId = Guid.NewGuid().ToString("N");
+        // 先落记录再入队：worker 可能立刻取走 ticket，那时必须已经能查到它。
+        var record = Registry.Create(kind, [.. uploads], form, jobId);
+        if (!Queue.TryEnqueue(new JobTicket(jobId, kind, [.. uploads], form)))
+        {
+            Registry.Fail(record, "队列已满，请稍后再试。");
+            Snackbar.Add("队列已满，请稍后再试。", Severity.Warning);
+            return;
+        }
+
         await ShowJobAsync(record);
         await ClearAllAsync();
     }

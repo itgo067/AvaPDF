@@ -26,9 +26,9 @@ public sealed class JobRegistry
         Restore();
     }
 
-    public JobRecord Create(PdfOperationKind kind, IReadOnlyList<StoredUpload> files, JobParameters parameters)
+    public JobRecord Create(PdfOperationKind kind, IReadOnlyList<StoredUpload> files, JobParameters parameters, string? id = null)
     {
-        var id = Guid.NewGuid().ToString("N");
+        id ??= Guid.NewGuid().ToString("N");
         var record = new JobRecord(id, kind, files, parameters, _store.CreateJobDirectory(id));
         _jobs[id] = record;
         _index.Save(record);
