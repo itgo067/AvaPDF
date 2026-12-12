@@ -1,0 +1,75 @@
+name: Windows packaging smoke
+
+concurrency:
+  group: windows-packaging-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-packaging.yml'
+      - 'eng/build-velopack.ps1'
+      - 'eng/build-shell.ps1'
+      - 'eng/build-ocr-component.ps1'
+      - 'eng/test-velopack.ps1'
+      - 'src/AvaPDF.ShellNative/**'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and install the Velopack package
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            global.json
+            **/*.csproj
+
+      - name: Build OCR component
+        shell: powershell
+        run: powershell -File eng/build-ocr-component.ps1
+
+      - name: Publish Native AOT
+        shell: powershell
+        run: powershell -File eng/publish-desktop.ps1 -RequireAot -DisableNativeDebugSymbols
+
+      - name: Build Velopack installer with the OCR component
+        shell: powershell
+        run: powershell -File eng/build-velopack.ps1
+
+      - name: Verify install, context menu and uninstall
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem artifacts/velopack/*-Setup.exe |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          powershell -File eng/test-velopack.ps1 -SetupPath $setup
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: AvaPDF-windows-package
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            artifacts/velopack/AvaPDF-win-Setup.exe
+            artifacts/velopack/releases.win.json
+            artifacts/velopack/*.nupkg

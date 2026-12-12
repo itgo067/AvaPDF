@@ -48,6 +48,67 @@ internal static class OfficePdf
     public static int GetPageCount(PdfDocument document, CancellationToken cancellationToken) =>
         document.Inspect(options: null, cancellationToken).PageCount;
 
+    /// <summary>
+    /// Reads selected pages while keeping a font whose text mapping is unusable from aborting the
+    /// whole document. Such pages come back as failed outcomes instead of throwing, so callers can
+    /// fall back to OCR, ink analysis, or skip just those pages.
+    /// </summary>
+    public static PdfInspectionReadResult ReadPages(
+        PdfDocument document,
+        IReadOnlyList<int>? pages,
+        CancellationToken cancellationToken)
+    {
+        var selection = pages is { Count: > 0 } ? PdfPageSelection.From(pages.ToArray()) : null;
+        var options = new PdfReadOptions
+        {
+            IncludeImages = false,
+            IncludeFormWidgets = false,
+            PageSelection = selection
+        };
+
+        return document.ReadForInspection(options, cancellationToken);
+    }
+
+    /// <summary>Page boxes in PDF points without decoding text; safe when a font mapping is unsupported.</summary>
+    public static IReadOnlyList<PdfPageInfo> GetPageGeometry(PdfDocument document, CancellationToken cancellationToken) =>
+        document.InspectGeometryForViewing(cancellationToken: cancellationToken).Pages;
+
+    /// <summary>
+    /// Finds the single full-page image behind a scanned page. The managed renderer cannot draw a
+    /// page whose text layer has no Unicode mapping, but a scan keeps its visible content in this
+    /// image, so OCR and image-only compression can fall back to it.
+    /// </summary>
+    public static PdfExtractedImage? FindFullPageImage(
+        PdfDocument document,
+        int pageNumber,
+        double pageWidth,
+        double pageHeight)
+    {
+        const double tolerance = 0.5;
+        var placements = document.Images.Placements(PdfPageSelection.From(pageNumber))
+            .Where(placement => placement.PageNumber == pageNumber && placement.Opacity >= 0.99 && placement.Clip is null)
+            .ToArray();
+        if (placements.Length != 1)
+        {
+            return null;
+        }
+
+        var placement = placements[0];
+        if (!placement.IsAxisAligned
+            || placement.A <= 0
+            || placement.D <= 0
+            || Math.Abs(placement.X) > tolerance
+            || Math.Abs(placement.Y) > tolerance
+            || Math.Abs(placement.Width - pageWidth) > tolerance
+            || Math.Abs(placement.Height - pageHeight) > tolerance)
+        {
+            return null;
+        }
+
+        return document.Images.Extract(PdfPageSelection.From(pageNumber))
+            .FirstOrDefault(image => image.ObjectNumber == placement.ObjectNumber && image.IsImageFile);
+    }
+
     public static string Stem(IPdfSource source)
     {
         var stem = Path.GetFileNameWithoutExtension(source.Name);

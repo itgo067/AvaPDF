@@ -87,7 +87,7 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
             throw new PdfOcrUnavailableException(status.Description);
         }
 
-        // 完整版安装包自带组件：直接本地装，不走网络（GitHub 在部分网络下根本连不上）。
+        // 安装包自带组件：直接本地装，不走网络（GitHub 在部分网络下根本连不上）。
         if (TryGetBundledArchive(out var bundled))
         {
             await InstallFromFileAsync(bundled, progress, cancellationToken).ConfigureAwait(false);
@@ -97,7 +97,7 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
         if (_http is null)
         {
             throw new PdfOcrUnavailableException(
-                "没有可用的 OCR 组件来源：请使用完整版安装包，或用「从文件安装」导入组件压缩包。");
+                "没有可用的 OCR 组件来源：请使用 Windows 安装包（已自带组件），或用「从文件安装」导入组件压缩包。");
         }
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -117,7 +117,7 @@ public sealed class PdfOcrComponentInstaller : IPdfOcrComponentInstaller
             {
                 throw new PdfOcrUnavailableException(
                     $"OCR 组件下载失败：服务器返回 HTTP {(int)response.StatusCode}。"
-                    + "如果当前网络无法访问 GitHub，请改用完整版安装包，或用「从文件安装」导入组件压缩包。");
+                    + "如果当前网络无法访问 GitHub，请改用安装包版本（已自带组件），或用「从文件安装」导入组件压缩包。");
             }
 
             var total = response.Content.Headers.ContentLength;

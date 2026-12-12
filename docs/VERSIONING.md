@@ -42,7 +42,7 @@ git tag -a v0.1.0 -m "AvaPDF 0.1.0"
 
 Release 创建后，编排工作流会显式调用 Windows 发布工作流，继续构建并上传：
 
-- Windows Setup 安装包（精简版与自带 OCR 组件的完整版）和 Native AOT ZIP；
+- Windows 单安装包（Velopack，内置右键菜单与 OCR 组件）、Velopack 更新包和 Native AOT 绿色版 ZIP；
 - 可选 OCR 组件压缩包；
 - 启动耗时、体积等发布指标。
 

@@ -18,7 +18,8 @@ public sealed class PdfBookmarkInspector : IPdfBookmarkInspector
     internal static PdfBookmarkOutline ReadOutline(PdfDocument document)
     {
         var entries = new List<PdfBookmarkEntry>();
-        Collect(document.Read().Outlines, entries, level: 1);
+        // 只读文档结构；文字层字体映射不支持时也不影响书签面板。
+        Collect(document.Inspect().Outlines, entries, level: 1);
         return new PdfBookmarkOutline(entries);
     }
 

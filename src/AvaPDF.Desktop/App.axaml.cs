@@ -144,7 +144,7 @@ public sealed partial class App : Avalonia.Application
         services.AddPaddleSharpPdfOcr(options =>
         {
             options.DownloadUrl = $"{AppInfo.GitHubUrl}/releases/latest/download/{PdfOcrComponent.ArchiveFileName}";
-            // 完整版安装包把组件放在安装目录的 ocr 子目录里；有它就不走网络。
+            // 安装包把组件放在 current\ocr 子目录里；有它就不走网络。
             options.BundledArchivePath = Path.Combine(
                 AppContext.BaseDirectory,
                 "ocr",

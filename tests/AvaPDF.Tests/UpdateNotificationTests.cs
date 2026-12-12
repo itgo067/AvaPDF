@@ -52,12 +52,52 @@ public sealed class UpdateNotificationTests
         Assert.Equal("v0.3.0", updates.IgnoredVersion);
     }
 
-    private static MainWindowViewModel CreateViewModel(IUpdateService updateService) => new(
+    [Fact]
+    public async Task Green_build_opens_the_download_page_instead_of_self_updating()
+    {
+        var updates = new FakeUpdateService();
+        var velopack = new FakeVelopackUpdateService(isInstalled: false);
+        var shell = new FakeShellService();
+        var viewModel = CreateViewModel(updates, velopack, shell);
+
+        await viewModel.CheckForUpdatesAsync();
+
+        Assert.False(viewModel.CanAutoUpdate);
+        Assert.Contains("绿色版", viewModel.UpdateMessage);
+
+        await viewModel.ApplyUpdateAsync();
+
+        Assert.False(velopack.Applied);
+        Assert.Equal("https://example.test/release", Assert.Single(shell.Opened));
+    }
+
+    [Fact]
+    public async Task Installed_build_applies_the_update_itself()
+    {
+        var updates = new FakeUpdateService();
+        var velopack = new FakeVelopackUpdateService(isInstalled: true);
+        var viewModel = CreateViewModel(updates, velopack);
+
+        await viewModel.CheckForUpdatesAsync();
+
+        Assert.True(viewModel.CanAutoUpdate);
+        Assert.DoesNotContain("绿色版", viewModel.UpdateMessage);
+
+        await viewModel.ApplyUpdateAsync();
+
+        Assert.True(velopack.Applied);
+    }
+
+    private static MainWindowViewModel CreateViewModel(
+        IUpdateService updateService,
+        IVelopackUpdateService? velopackUpdateService = null,
+        IShellService? shell = null) => new(
         new PdfJobService([]),
         new FakeFileDialogService(),
-        new FakeShellService(),
+        shell ?? new FakeShellService(),
         new FakeThemeService(),
-        updateService);
+        updateService,
+        velopackUpdateService);
 
     private sealed class StubHttpHandler : HttpMessageHandler
     {
@@ -103,12 +143,26 @@ public sealed class UpdateNotificationTests
 
     private sealed class FakeShellService : IShellService
     {
+        public List<string> Opened { get; } = [];
+
         public void OpenFolder(string path)
         {
         }
 
-        public void OpenFile(string path)
+        public void OpenFile(string path) => Opened.Add(path);
+    }
+
+    private sealed class FakeVelopackUpdateService(bool isInstalled) : IVelopackUpdateService
+    {
+        public bool IsInstalled { get; } = isInstalled;
+
+        public bool Applied { get; private set; }
+
+        public Task ApplyUpdatesAndRestartAsync(Action<int>? progress = null, CancellationToken cancellationToken = default)
         {
+            Applied = true;
+            progress?.Invoke(100);
+            return Task.CompletedTask;
         }
     }
 

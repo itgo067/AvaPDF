@@ -73,7 +73,7 @@ public sealed class SignPdfPdfHandler : PdfOperationHandler<SignPdfRequest>
                 throw new ArgumentException($"可见签字框的页码需在 1 到 {pageCount} 之间。 ");
             }
 
-            options.VisibleAppearance = BuildAppearance(document, request, pageCount, signer);
+            options.VisibleAppearance = BuildAppearance(document, request, signer, cancellationToken);
         }
 
         OfficePdf.Report(progress, 45, "正在生成签名");
@@ -112,11 +112,12 @@ public sealed class SignPdfPdfHandler : PdfOperationHandler<SignPdfRequest>
     private PdfVisibleSignatureAppearanceOptions BuildAppearance(
         PdfDocument document,
         SignPdfRequest request,
-        int pageCount,
-        PfxExternalSigner signer)
+        PfxExternalSigner signer,
+        CancellationToken cancellationToken)
     {
-        _ = pageCount;
-        var page = document.Read().Pages.First(candidate => candidate.PageNumber == request.PageNumber);
+        // 可见签字框只需要页面尺寸，不读文字层；字体映射不支持的 PDF 也能签名。
+        var page = OfficePdf.GetPageGeometry(document, cancellationToken)
+            .First(candidate => candidate.PageNumber == request.PageNumber);
         var width = request.WidthMillimeters * PointsPerMillimeter;
         var height = request.HeightMillimeters * PointsPerMillimeter;
         var (x, y) = request.Corner switch

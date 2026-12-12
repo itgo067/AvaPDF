@@ -84,7 +84,8 @@ public sealed class SplitPdfHandler : PdfOperationHandler<SplitPdfRequest>
         }
 
         var level = request.BookmarkLevel;
-        var marks = Flatten(document.Read(cancellationToken: cancellationToken).Outlines)
+        // 书签只需要文档结构，不读文字层：字体映射不支持时也能按书签拆分。
+        var marks = Flatten(document.Inspect(options: null, cancellationToken: cancellationToken).Outlines)
             .Where(item => item.Level == level && item.PageNumber.HasValue)
             .Select(item => (Title: OfficePdf.SafeFileName(item.Title), Page: item.PageNumber!.Value))
             .Where(mark => mark.Page >= 1 && mark.Page <= pageCount)

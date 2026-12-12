@@ -2,7 +2,7 @@
 
 ## 功能边界
 
-**MSIX／商店版不包含传统 PDF 右键菜单；Inno Setup 下载版继续保留现有原生 `IContextMenu` 二级菜单。**
+**MSIX／商店版不包含传统 PDF 右键菜单；Velopack 安装包继续保留现有原生 `IContextMenu` 二级菜单。**
 
 商店包明确排除：
 
@@ -60,7 +60,7 @@
 & eng/test-msix.ps1 -Install
 ```
 
-安装冒烟成功后，脚本会移除测试 MSIX，不会删除或修改 Inno Setup 版的 COM/ShellEx 注册。
+安装冒烟成功后，脚本会移除测试 MSIX，不会删除或修改 Velopack 安装版的 COM/ShellEx 注册。
 
 ## 发布前仍需完成
 

@@ -107,8 +107,9 @@ public sealed class CropPdfHandler : PdfOperationHandler<CropPdfRequest>
         double top,
         CancellationToken cancellationToken)
     {
-        var read = document.Read(cancellationToken: cancellationToken);
-        foreach (var page in read.Pages.Where(page => selection.Contains(page.PageNumber)))
+        // 只需要页面尺寸，不触发文字层解码；字体映射不支持的 PDF 也能裁剪。
+        var pages = OfficePdf.GetPageGeometry(document, cancellationToken);
+        foreach (var page in pages.Where(page => selection.Contains(page.PageNumber)))
         {
             if (page.Width - left - right < MinimumVisiblePoints || page.Height - bottom - top < MinimumVisiblePoints)
             {

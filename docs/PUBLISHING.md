@@ -43,7 +43,7 @@ artifacts/metrics/win-x64-aot.md     可读指标摘要
 
 - `desktop-aot.yml` 只负责 `main` 和 Pull Request 的日常 AOT 验证，不再对 `v*` 标签重复发布；Release 的 Windows AOT 由 `release-installer.yml` 统一构建。
 - 三个构建工作流使用 `setup-dotnet` 的 NuGet 缓存，依赖版本文件作为缓存键。
-- Linux 的 AppImageTool 和 Windows 的 Inno Setup 使用 Actions Cache，同时保留 AppImageTool 的 SHA-256 校验。
+- Linux 的 AppImageTool 使用 Actions Cache，同时保留 SHA-256 校验。
 - 同一工作流、同一分支出现新提交时自动取消过期运行，减少重复 AOT 编译。
 - CI 使用 `-DisableNativeDebugSymbols`，避免为发布包不需要的原生 PDB 生成和写入调试信息；本地需要原生调试时不加此参数。
 
@@ -51,9 +51,9 @@ artifacts/metrics/win-x64-aot.md     可读指标摘要
 
 这些优化不减少单元测试、AOT 冒烟、GUI 启动、安装或卸载验证。
 
-## Velopack 更新包
+## Velopack 安装包
 
-`eng/build-velopack.ps1` 使用现有 Native AOT 目录生成 Velopack 安装包、更新包和 `releases.win.json`。Release 工作流将这些文件与 Inno Setup、AOT ZIP、DEB 和 AppImage 一并上传，供应用内一键更新使用。首次通过 Velopack Setup 安装后即可使用后续 Velopack 更新。
+`eng/build-velopack.ps1` 把 Native AOT 目录、右键菜单扩展和 OCR 组件拼成一个 Velopack 安装包，同时生成更新包和 `releases.win.json`。Release 工作流将安装包、更新包、绿色版 AOT ZIP、OCR 组件 ZIP（Web/Linux 和手动导入用）和发布指标一并上传，供应用内一键更新使用。首次通过 `AvaPDF-win-Setup.exe` 安装后即可使用后续更新。Linux 的 DEB/AppImage 需要时手动运行 `linux-packages.yml`，不再随 Windows 发布自动上传。
 
 ## 自动创建 GitHub Release
 

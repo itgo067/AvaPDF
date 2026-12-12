@@ -1,5 +1,22 @@
 # Changelog
 
+## [Unreleased]
+
+### 改变
+
+- Windows 只发一个安装包：Velopack Setup，内置右键菜单扩展和 OCR 组件；装完后可离线识别扫描件，后续版本一键更新。绿色版 AOT ZIP 继续发布，但不支持应用内更新。
+- 删除 Inno Setup 的两个安装包（精简版 / 完整版）及 `eng/build-installer.ps1`、`installer/Windows/AvaPDF.iss`、`eng/test-installer.ps1`；安装验证改为 `eng/test-velopack.ps1`。
+
+### 修复
+
+- 单个字体的 Unicode 映射缺失（例如 `/F2` 声明 `UniGB-UCS2-H` 却没有可用映射）不再让整单失败：提取文本改为按页读取，坏页自动转 OCR；压缩的图片版重建遇到这类页时，用该页原始整页扫描图兜底；裁剪、方向检测、书签和签名只读页面结构，不再触发文字解码。
+- 绿色版或开发版点「下载并重启更新」不再抛出 Velopack 的英文 `NotInstalledException`：没有 `Update.exe` / `current\` / `sq.version` 时隐藏自更新按钮，横幅提示打开下载页，应用内更新也只保留中文提示。
+- 安装包必须真的带上 OCR 组件；打包脚本固定构建 `shell/` 与 `ocr/`，并在打包后校验 nupkg 内容，避免再次出现「全量版其实不全」。
+
+### 文档
+
+- 安装、更新、发布与版本说明统一到「一个 Velopack 安装包 + 一个绿色版 ZIP」；补充 0.5 及更早 Inno 安装用户的一次性迁移步骤。
+
 ## [0.5.0] - 2026-12-07
 
 ### 新增

@@ -97,7 +97,7 @@
           <TextBlock Grid.Column="1" Text="{Binding UpdateProgress, StringFormat={}{0}%}" IsVisible="{Binding IsUpdating}"
                      Foreground="{DynamicResource SemiColorPrimary}" VerticalAlignment="Center" Margin="0,0,10,0" />
           <Button Grid.Column="2" Content="查看更新" Click="OnUpdateClick" Margin="0,0,8,0" />
-          <Button Grid.Column="3" Content="下载并重启更新" Click="OnApplyUpdateClick" IsEnabled="{Binding !IsUpdating}" Margin="0,0,8,0" />
+          <Button Grid.Column="3" Content="下载并重启更新" Click="OnApplyUpdateClick" IsEnabled="{Binding !IsUpdating}" IsVisible="{Binding CanAutoUpdate}" Margin="0,0,8,0" />
           <Button Grid.Column="4" Content="忽略此版本" Click="OnIgnoreUpdateClick" />
         </Grid>
         <TextBlock Text="{Binding UpdateErrorMessage}" Foreground="{DynamicResource SemiColorDanger}" TextWrapping="Wrap" Margin="0,8,0,0" />

@@ -47,6 +47,10 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private UpdateInfo? _availableUpdate;
 
+    /// <summary>Velopack 安装版才提供“下载并重启更新”；绿色版只给下载页。</summary>
+    [ObservableProperty]
+    private bool _canAutoUpdate;
+
     [ObservableProperty]
     private ThemeOption _selectedThemeOption;
 
@@ -88,6 +92,7 @@ public partial class MainWindowViewModel : ObservableObject
         _shell = shell;
         _updateService = updateService;
         _velopackUpdateService = velopackUpdateService;
+        _canAutoUpdate = velopackUpdateService?.IsInstalled ?? false;
         _proxySettings = proxySettings;
         ProxyOptions =
         [
@@ -296,7 +301,8 @@ public partial class MainWindowViewModel : ObservableObject
 
     public string UpdateMessage => AvailableUpdate is null
         ? string.Empty
-        : $"发现 AvaPDF {AvailableUpdate.LatestVersion} 可更新（当前 {AvailableUpdate.CurrentVersion}）";
+        : $"发现 AvaPDF {AvailableUpdate.LatestVersion} 可更新（当前 {AvailableUpdate.CurrentVersion}）"
+          + (CanAutoUpdate ? string.Empty : " · 绿色版请打开下载页更新");
 
     public async Task CheckForUpdatesAsync()
     {
@@ -344,6 +350,12 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (_velopackUpdateService is null || IsUpdating)
         {
+            return;
+        }
+        if (!_velopackUpdateService.IsInstalled)
+        {
+            // 绿色版没有 Velopack 布局，直接把用户送到下载页，避免 Velopack 抛出英文异常。
+            OpenUpdate();
             return;
         }
         IsUpdating = true;
@@ -477,6 +489,8 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(HasUpdate));
         OnPropertyChanged(nameof(UpdateMessage));
     }
+
+    partial void OnCanAutoUpdateChanged(bool value) => OnPropertyChanged(nameof(UpdateMessage));
 
     partial void OnSelectedNavigationNodeChanged(object? value)
     {

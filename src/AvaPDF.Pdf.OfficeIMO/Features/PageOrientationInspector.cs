@@ -39,12 +39,18 @@ internal static class PageOrientationInspector
     {
         OfficePdf.Report(progress, 20, "正在分析页面文字方向");
         var selected = selection.ToHashSet();
-        var read = document.Read(cancellationToken: cancellationToken);
+        if (selection.Count == 0)
+        {
+            return new PdfRotationInspection(Array.Empty<PdfPageOrientation>());
+        }
+
+        // 按页读取：字体映射坏掉的页只丢这一页的文字证据，稍后交给墨迹分析，不影响其余页。
+        var inspection = OfficePdf.ReadPages(document, selection, cancellationToken);
         var results = new SortedDictionary<int, PdfPageOrientation>();
         var rotations = new Dictionary<int, int>();
         var inkCandidates = new List<(int PageNumber, int Rotation)>();
 
-        foreach (var page in read.Pages.Where(page => selected.Contains(page.PageNumber)))
+        foreach (var page in inspection.Document.Pages.Where(page => selected.Contains(page.PageNumber)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var rotation = Normalize(page.RotationDegrees);
@@ -80,6 +86,22 @@ internal static class PageOrientationInspector
                 default:
                     inkCandidates.Add((page.PageNumber, rotation));
                     break;
+            }
+        }
+
+        var failedPages = inspection.PageOutcomes
+            .Where(outcome => !outcome.Succeeded && selected.Contains(outcome.PageNumber))
+            .Select(outcome => outcome.PageNumber)
+            .ToArray();
+        if (failedPages.Length > 0)
+        {
+            var pageRotations = OfficePdf.GetPageGeometry(document, cancellationToken)
+                .ToDictionary(page => page.PageNumber, page => page.RotationDegrees);
+            foreach (var pageNumber in failedPages)
+            {
+                var rotation = Normalize(pageRotations.GetValueOrDefault(pageNumber));
+                rotations[pageNumber] = rotation;
+                inkCandidates.Add((pageNumber, rotation));
             }
         }
 

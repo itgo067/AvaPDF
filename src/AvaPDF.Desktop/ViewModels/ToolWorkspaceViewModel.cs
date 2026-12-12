@@ -517,7 +517,7 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         if (ShowOcrComponent)
         {
             RefreshOcrComponentStatus();
-            // 完整版安装包自带组件：进工具就静默装好，用户不用先点按钮。
+            // 安装包自带组件：进工具就静默装好，用户不用先点按钮。
             _ = EnsureBundledOcrInstalledAsync();
         }
         ShowPageRanges = tool.Kind is PdfOperationKind.Extract or PdfOperationKind.Delete
@@ -825,7 +825,7 @@ public partial class ToolWorkspaceViewModel : ObservableObject
                 return;
             }
 
-            // 完整版安装包里的组件只差一步“解包”，先装完再跑，避免第一次提取直接报“未安装”。
+            // 安装包里的组件只差一步“解包”，先装完再跑，避免第一次提取直接报“未安装”。
             if (CurrentTool.Kind == PdfOperationKind.ExtractText)
             {
                 await EnsureBundledOcrInstalledAsync();
@@ -912,7 +912,7 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 下载/安装可选的 OCR 组件。完整版安装包自带组件时，入口按钮只是把它「安装」到用户目录，
+    /// 下载/安装可选的 OCR 组件。安装包自带组件时，入口按钮只是把它「安装」到用户目录，
     /// 所以文案与行为分开处理；只有需要读扫描件的人才会看到这块。
     /// </summary>
     [RelayCommand]
@@ -996,7 +996,7 @@ public partial class ToolWorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 完整版安装包把组件放在安装目录里：工具一打开就默默装好，用户不需要先点按钮。
+    /// 安装包把组件放在安装目录里：工具一打开就默默装好，用户不需要先点按钮。
     /// 安装失败只记在面板上，不打断其他操作。
     /// </summary>
     private Task EnsureBundledOcrInstalledAsync()

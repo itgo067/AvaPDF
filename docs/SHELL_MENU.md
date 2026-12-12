@@ -65,4 +65,4 @@ AvaPDF.Desktop.exe --job "<job.json>"
 
 - .NET 测试覆盖任务协议、格式分类、真实快速提取和批量转换。
 - `TestShellMenu.exe` 模拟 `CF_HDROP`，覆盖单/多 PDF、文档、图片、混合与不支持文件。
-- `eng/test-installer.ps1` 额外验证安装后的 `InvokeCommand`、中文路径和实际 TXT 输出。
+- `eng/test-velopack.ps1` 额外验证安装后的 `InvokeCommand`、中文路径和实际 TXT 输出。
