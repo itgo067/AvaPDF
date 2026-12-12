@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- MudBlazor 通过 Components.Forms 拉取框架提供的 Validation 10.0.1；实际运行时用的是
+         已修复的 10.0.14 共享框架（setup-dotnet 安装的 10.0.403）。审计直接依赖即可，
+         否则会把这个框架包在 NuGet 图里的旧版本当成整包漏洞。 -->
+    <NuGetAuditMode>direct</NuGetAuditMode>
     <Deterministic>true</Deterministic>
     <MinVerTagPrefix>v</MinVerTagPrefix>
   </PropertyGroup>
