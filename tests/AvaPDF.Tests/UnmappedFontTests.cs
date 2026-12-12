@@ -3,7 +3,6 @@ using AvaPDF.Application.Abstractions;
 using AvaPDF.Application.Operations;
 using AvaPDF.Domain;
 using AvaPDF.Pdf.OfficeIMO.Features;
-using SkiaSharp;
 using Xunit;
 
 namespace AvaPDF.Tests;
@@ -52,14 +51,9 @@ public sealed class UnmappedFontTests
 
     private static byte[] BuildPdfWithUnmappedFont()
     {
-        using var bitmap = new SKBitmap(2, 2);
-        using (var canvas = new SKCanvas(bitmap))
-        {
-            canvas.Clear(SKColors.White);
-        }
-
-        using var encoded = bitmap.Encode(SKEncodedImageFormat.Jpeg, 80);
-        var jpeg = encoded.ToArray();
+        // A valid 1x1 JPEG; the test must not depend on a native image codec just to build the fixture.
+        var jpeg = Convert.FromBase64String(
+            "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigD//2Q==");
 
         var objects = new List<byte[]>();
         void Text(string body) => objects.Add(Encoding.ASCII.GetBytes(body));

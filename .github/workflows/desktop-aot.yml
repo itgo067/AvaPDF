@@ -56,16 +56,23 @@ jobs:
       - name: Run unit tests
         id: unit-tests
         shell: powershell
-        run: >
-          dotnet test AvaPDF.slnx -c Release --nologo --verbosity minimal
-          --logger "trx;LogFileName=unit-tests.trx"
-          --results-directory artifacts/test-results
+        run: |
+          New-Item -ItemType Directory -Force artifacts/test-results | Out-Null
+          dotnet test AvaPDF.slnx -c Release --nologo --verbosity minimal --logger "trx;LogFileName=unit-tests.trx" --results-directory artifacts/test-results 2>&1 | Tee-Object -FilePath artifacts/test-results/unit-tests.log
+          exit $LASTEXITCODE
 
-      # 失败日志不方便在无凭据环境里读取；把失败用例直接写成注解，运行页和 API 都能看到。
+      # 失败日志不方便在无凭据环境里读取；把失败用例和日志尾部直接写成注解，运行页和 API 都能看到。
       - name: Annotate failed tests
         if: always()
         shell: powershell
         run: |
+          $log = 'artifacts/test-results/unit-tests.log'
+          if (Test-Path $log) {
+            $tail = ((Get-Content $log -Tail 25) -join "`n").Replace("`n", '%0A')
+            if ($tail.Length -gt 6000) { $tail = $tail.Substring($tail.Length - 6000) }
+            Write-Host "::error title=Unit test output::$tail"
+          }
+
           $trx = Get-ChildItem artifacts/test-results -Filter *.trx -ErrorAction SilentlyContinue
           if (-not $trx) { exit 0 }
           $failed = @()
