@@ -784,7 +784,46 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         }
     }
 
-    private bool _acceptProgress;
+    // Progress<T> delivers callbacks asynchronously; a callback can arrive after the operation
+    // finished and overwrite the final status. Every sink carries an epoch, and invalidation +
+    // writes are serialized by the same lock.
+    private readonly object _progressGate = new();
+    private long _progressEpoch;
+
+    private IProgress<PdfOperationProgress> CreateProgressSink()
+    {
+        long epoch;
+        lock (_progressGate)
+        {
+            epoch = ++_progressEpoch;
+        }
+
+        return new Progress<PdfOperationProgress>(update =>
+        {
+            lock (_progressGate)
+            {
+                if (epoch != _progressEpoch)
+                {
+                    return;
+                }
+
+                if (update.Percent.HasValue)
+                {
+                    ProgressValue = update.Percent.Value;
+                }
+
+                StatusMessage = update.Message;
+            }
+        });
+    }
+
+    private void InvalidateProgress()
+    {
+        lock (_progressGate)
+        {
+            _progressEpoch++;
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
@@ -806,15 +845,14 @@ public partial class ToolWorkspaceViewModel : ObservableObject
             if (IsAutoRotation && !HasRotationPages)
             {
                 StatusMessage = "正在分析页面方向…";
-                _acceptProgress = true;
                 try
                 {
                     ApplyRotationInspection(await InspectRotationAsync(cancellation.Token));
                 }
                 finally
                 {
-                    // 检测阶段的进度回调是异步投递的，关掉它，否则会盖掉后面的结果文案。
-                    _acceptProgress = false;
+                    // 检测阶段的进度回调是异步投递的，失效后再写结果文案。
+                    InvalidateProgress();
                 }
             }
 
@@ -832,26 +870,11 @@ public partial class ToolWorkspaceViewModel : ObservableObject
             }
 
             var request = BuildRequest(target);
-            // Progress<T> 的回调是异步投递的，任务结束后仍可能晚到；完成后要关门，避免把结果覆盖成最后一句进度语。
-            _acceptProgress = true;
-            var progress = new Progress<PdfOperationProgress>(update =>
-            {
-                if (!_acceptProgress)
-                {
-                    return;
-                }
-
-                if (update.Percent.HasValue)
-                {
-                    ProgressValue = update.Percent.Value;
-                }
-
-                StatusMessage = update.Message;
-            });
+            var progress = CreateProgressSink();
             var result = await Task.Run(
                 () => _jobs.ExecuteAsync(request, progress, cancellation.Token),
                 cancellation.Token);
-            _acceptProgress = false;
+            InvalidateProgress();
             foreach (var path in target.CreatedPaths)
             {
                 OutputFiles.Add(path);
@@ -882,13 +905,13 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            _acceptProgress = false;
+            InvalidateProgress();
             StatusMessage = "任务已取消，未处理的源文件保持不变。";
             ProgressValue = 0;
         }
         catch (Exception exception)
         {
-            _acceptProgress = false;
+            InvalidateProgress();
             ErrorMessage = $"处理失败：{exception.Message}";
             StatusMessage = "请检查文件和参数后重试。";
             ProgressValue = 0;
@@ -1310,17 +1333,16 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         IsInspecting = true;
         ErrorMessage = string.Empty;
         StatusMessage = "正在分析页面方向…";
-        _acceptProgress = true;
         try
         {
             var inspection = await InspectRotationAsync(CancellationToken.None);
-            _acceptProgress = false;
+            InvalidateProgress();
             ApplyRotationInspection(inspection);
             StatusMessage = SummarizeRotationInspection();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _acceptProgress = false;
+            InvalidateProgress();
             ErrorMessage = $"检测失败：{exception.Message}";
             StatusMessage = "请检查文件和页码范围后重试。";
         }
@@ -1592,7 +1614,7 @@ public partial class ToolWorkspaceViewModel : ObservableObject
         var inspector = _rotationInspector
             ?? throw new InvalidOperationException("当前宿主没有提供页面方向检测服务。");
         var source = new LocalPdfSource(Files[0].Path);
-        var progress = new Progress<PdfOperationProgress>(update => StatusMessage = update.Message);
+        var progress = CreateProgressSink();
         return Task.Run(() => inspector.InspectAsync(source, PageRanges, progress, cancellationToken), cancellationToken);
     }
 

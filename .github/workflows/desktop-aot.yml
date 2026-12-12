@@ -54,8 +54,32 @@ jobs:
             **/*.csproj
 
       - name: Run unit tests
+        id: unit-tests
         shell: powershell
-        run: dotnet test AvaPDF.slnx -c Release --nologo --verbosity minimal
+        run: >
+          dotnet test AvaPDF.slnx -c Release --nologo --verbosity minimal
+          --logger "trx;LogFileName=unit-tests.trx"
+          --results-directory artifacts/test-results
+
+      # 失败日志不方便在无凭据环境里读取；把失败用例直接写成注解，运行页和 API 都能看到。
+      - name: Annotate failed tests
+        if: always()
+        shell: powershell
+        run: |
+          $trx = Get-ChildItem artifacts/test-results -Filter *.trx -ErrorAction SilentlyContinue
+          if (-not $trx) { exit 0 }
+          $failed = @()
+          foreach ($file in $trx) {
+            [xml]$doc = Get-Content $file.FullName
+            foreach ($result in $doc.TestRun.Results.UnitTestResult) {
+              if ($result.outcome -eq 'Failed') { $failed += $result }
+            }
+          }
+          foreach ($test in $failed) {
+            $message = (($test.Output.ErrorInfo.Message -split "`n") | Select-Object -First 1).Trim()
+            Write-Host "::error title=$($test.testName)::$message"
+          }
+          if ($failed.Count -gt 0) { throw "$($failed.Count) test(s) failed" }
 
       # OCR 是可选的下载组件，单元测试默认不跑真实引擎；这里先打包再跑一遍，
       # 让模型清单、原生库与 PaddleSharp 调用在 CI 里真的被跑过。
