@@ -13,9 +13,20 @@
 - 绿色版或开发版点「下载并重启更新」不再抛出 Velopack 的英文 `NotInstalledException`：没有 `Update.exe` / `current\` / `sq.version` 时隐藏自更新按钮，横幅提示打开下载页，应用内更新也只保留中文提示。
 - 安装包必须真的带上 OCR 组件；打包脚本固定构建 `shell/` 与 `ocr/`，并在打包后校验 nupkg 内容，避免再次出现「全量版其实不全」。
 
+### 迁移
+
+- **0.5 及更早的 Inno Setup 安装版**（`AvaPDF-<版本>-win-x64-setup.exe` / `-full-setup.exe`）没有 Velopack 布局，无法应用内更新，需要手动迁移一次：
+  1. 先在 Windows「设置 → 应用」卸载旧的 Inno 版，避免旧卸载器把新版注册的右键菜单一起删掉；
+  2. 下载并运行新的 `AvaPDF-win-Setup.exe`（已内置 OCR，不必再单独下载组件）；
+  3. 之后版本都可以通过安装包自更新。
+- 已安装的 OCR 组件和 `tool-preferences.json` 保存在 `%LOCALAPPDATA%\AvaPDF`，卸载旧版不会删除，新版会直接复用；旧版安装目录里的 `ocr/AvaPDF-ocr-win-x64-v1.zip` 随旧版一起删除。
+- **旧 Velopack 安装版（0.2.x 等）** 可以直接在应用内更新到 0.6.0，不需要卸载。
+- **绿色版 ZIP** 不支持应用内更新，需要手动下载新的安装包或 ZIP；换成安装版后才会自动更新。
+- 0.5 及更早应用内的「下载并重启更新」仍是旧逻辑，遇到英文 `NotInstalledException` 时直接用「查看更新」打开下载页即可。
+
 ### 文档
 
-- 安装、更新、发布与版本说明统一到「一个 Velopack 安装包 + 一个绿色版 ZIP」；补充 0.5 及更早 Inno 安装用户的一次性迁移步骤。
+- 安装、更新、发布与版本说明统一到「一个 Velopack 安装包 + 一个绿色版 ZIP」；迁移细节见上节和 `docs/WINDOWS_INSTALLER.md`。
 
 ## [0.5.0] - 2026-12-07
 
