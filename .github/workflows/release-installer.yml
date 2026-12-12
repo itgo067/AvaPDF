@@ -90,8 +90,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
-          # `FileInfo + FileInfo` has no operator; wrap each directory so a directory with a
-          # single file (publish now only has the green zip) still produces an array.
+          # FileInfo + FileInfo has no addition operator; wrap each directory so a
+          # directory with a single file is still an array.
           $assets = @(
             @(Get-ChildItem artifacts/publish -File) +
             @(Get-ChildItem artifacts/velopack -File) +
@@ -100,14 +100,19 @@ jobs:
             Where-Object { $_.Name -like 'AvaPDF-*-win-x64-aot.zip' -or $_.Name -like 'AvaPDF-*.nupkg' -or $_.Name -like 'AvaPDF-*-Setup.exe' -or $_.Name -like 'AvaPDF-ocr-win-x64-v*.zip' -or $_.Name -eq 'releases.win.json' } |
             ForEach-Object { $_.FullName }
           $files = @($assets)
-          if ($files.Count -eq 0) { throw '没有可上传的发布资产。' }
-          $files | ForEach-Object { Write-Host "上传：$_" }
+          if ($files.Count -eq 0) {
+            $found = @(Get-ChildItem artifacts -Recurse -File | ForEach-Object { $_.FullName }) -join ', '
+            Write-Host "::error title=No release assets::found: $found"
+            throw 'No release assets to upload.'
+          }
+          $files | ForEach-Object { Write-Host "uploading $_" }
           $output = & gh release upload $env:RELEASE_TAG $files --clobber 2>&1
           $code = $LASTEXITCODE
           $output | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
-            $tail = (($output | Out-String) -split "`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 12) -join "`n"
-            $tail = $tail.Replace("`n", '%0A')
-            Write-Host "::error title=Release asset upload failed::$tail"
+            $text = ($output | Out-String)
+            $text = $text.Replace([string][char]13, '').Replace([string][char]10, '%0A')
+            if ($text.Length -gt 4000) { $text = $text.Substring($text.Length - 4000) }
+            Write-Host "::error title=Release asset upload failed::$text"
             exit $code
           }
