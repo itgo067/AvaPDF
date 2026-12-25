@@ -45,3 +45,13 @@ secrets.json
 __pycache__/
 *.pyc
 src/AvaPDF.Web/data/
+
+# Microsoft Store submission materials and local identity (keep local only)
+# The public privacy policy is the only Store-related file allowed in Git.
+/docs/store/*
+!/docs/store/privacy-policy.html
+/packaging/msix/
+/eng/build-msix.ps1
+*.msix
+*.msixupload
+*.appxupload
