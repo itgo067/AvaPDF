@@ -50,7 +50,10 @@ src/AvaPDF.Web/data/
 # The public privacy policy is the only Store-related file allowed in Git.
 /docs/store/*
 !/docs/store/privacy-policy.html
+/docs/MSIX_PACKAGING.md
+/eng/test-msix.ps1
 /packaging/msix/
+/packaging/msix-prototype/AppxManifest.xml
 /eng/build-msix.ps1
 *.msix
 *.msixupload
