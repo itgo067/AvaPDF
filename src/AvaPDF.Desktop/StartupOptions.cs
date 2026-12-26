@@ -19,6 +19,14 @@ public sealed record StartupOptions(
     /// </summary>
     public bool SelfTest => SelfTestDirectory is not null;
 
+    /// <summary>
+    /// Self test runs always own their process: release verification depends on its exit code, so
+    /// it must never be handed to an instance that happens to be running.
+    /// </summary>
+    public static bool IsSelfTestRequested(IReadOnlyList<string>? arguments) =>
+        arguments is not null
+        && arguments.Any(argument => argument.StartsWith("--self-test", StringComparison.OrdinalIgnoreCase));
+
     public static StartupOptions Parse(IReadOnlyList<string>? arguments)
     {
         if (arguments is null || arguments.Count == 0)

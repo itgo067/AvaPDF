@@ -12,16 +12,25 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AvaPDF.Desktop;
 
 public sealed partial class App : Avalonia.Application
 {
+    private static readonly TimeSpan QuickActionQueueTimeout = TimeSpan.FromMinutes(2);
+
+    private readonly SemaphoreSlim _quickActionGate = new(1, 1);
     private TrayWindowService? _tray;
     private MainWindow? _mainWindow;
     private MainWindowViewModel? _viewModel;
     private IShellService? _shell;
+
+    /// <summary>
+    /// Set by <see cref="Program"/> for the process that owns the single-instance lock.
+    /// </summary>
+    internal static SingleInstanceService? SingleInstance { get; set; }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -79,6 +88,9 @@ public sealed partial class App : Avalonia.Application
                 },
                 () => mainWindow.Hide(),
                 () => desktop.Shutdown());
+            // 后启动的实例把命令行交到这里：把窗口提到前台，再按参数载入文件或工具。
+            SingleInstance?.HandleArguments(arguments =>
+                Dispatcher.UIThread.Post(() => _ = HandleForwardedArgumentsAsync(arguments)));
             mainWindow.Closing += (_, e) =>
             {
                 if (_tray.ShouldCancelClose)
@@ -132,6 +144,78 @@ public sealed partial class App : Avalonia.Application
     }
 
     private void OnTrayExitClick(object? sender, EventArgs e) => _tray?.Exit();
+
+    /// <summary>
+    /// Applies the command line of a second launch inside this process instead of starting another one.
+    /// </summary>
+    private async Task HandleForwardedArgumentsAsync(IReadOnlyList<string> arguments)
+    {
+        if (_mainWindow is null || _viewModel is null || _tray is null)
+        {
+            return;
+        }
+
+        try
+        {
+            // 再次启动通常只想看到窗口，所以先提上来，再处理参数。
+            _tray.Show();
+            var options = StartupOptions.Parse(arguments);
+            if (options.SelfTest)
+            {
+                return;
+            }
+
+            if (options.AutoRun)
+            {
+                await RunForwardedQuickActionAsync(options);
+                return;
+            }
+
+            await _viewModel.ApplyStartupOptions(options);
+        }
+        catch (Exception exception)
+        {
+            _viewModel.Workspace.StatusMessage = $"处理外部启动请求失败：{exception.Message}";
+        }
+    }
+
+    /// <summary>
+    /// 快速任务会占用整个工作区：排在上一个任务后面执行，而不是直接丢掉。
+    /// </summary>
+    private async Task RunForwardedQuickActionAsync(StartupOptions options)
+    {
+        await _quickActionGate.WaitAsync();
+        try
+        {
+            if (!await WaitForIdleWorkspaceAsync(QuickActionQueueTimeout))
+            {
+                _viewModel!.Workspace.StatusMessage = "已收到外部快速任务，但当前任务一直没有结束，已放弃排队。";
+                return;
+            }
+
+            await _viewModel!.ApplyStartupOptions(options);
+        }
+        finally
+        {
+            _quickActionGate.Release();
+        }
+    }
+
+    private async Task<bool> WaitForIdleWorkspaceAsync(TimeSpan timeout)
+    {
+        var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+        while (_viewModel is { Workspace.IsRunning: true })
+        {
+            if (Environment.TickCount64 >= deadline)
+            {
+                return false;
+            }
+
+            await Task.Delay(200);
+        }
+
+        return true;
+    }
 
     private static ServiceProvider BuildServices()
     {

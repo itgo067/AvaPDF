@@ -52,6 +52,7 @@ OfficeIMO 的加载方法会快照输入，因此输入流在加载后即可释�
 - `ToolWorkspaceViewModel`：文件列表、参数、任务生命周期和结果。
 - `FileDialogService`：Avalonia StorageProvider 对话框。
 - `LocalPdfSource` / `LocalPdfOutputTarget`：Application 流抽象的本地文件实现。
+- `SingleInstanceService`：命名互斥量 + 命名管道，保证同一次安装只有一个进程。后启动的实例把命令行交接给运行中的实例（由它把窗口提到前台并应用 `StartupOptions`）后自己退出；名字由安装目录派生，绿色版与安装版、开发构建与已安装版本可以并存。`--self-test` 不参与单实例，发布验证依赖它的退出码。
 - `App`：唯一的依赖注入组合根。
 
 PDF 工作通过 `Task.Run` 移出 UI 线程，并传递取消令牌与进度。ViewModel 不引用 OfficeIMO 类型。转换结果中的警告单独展示，避免把成功生成文件等同于完全无损转换。

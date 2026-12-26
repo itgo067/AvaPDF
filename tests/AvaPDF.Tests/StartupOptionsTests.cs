@@ -54,6 +54,17 @@ public sealed class StartupOptionsTests
     }
 
     [Fact]
+    public void Recognises_self_test_launches_without_parsing_arguments()
+    {
+        Assert.True(StartupOptions.IsSelfTestRequested(["--self-test"]));
+        Assert.True(StartupOptions.IsSelfTestRequested(["--self-test=D:/out"]));
+        Assert.True(StartupOptions.IsSelfTestRequested(["--SELF-TEST"]));
+        Assert.False(StartupOptions.IsSelfTestRequested(["--tool", "optimize"]));
+        Assert.False(StartupOptions.IsSelfTestRequested([]));
+        Assert.False(StartupOptions.IsSelfTestRequested(null));
+    }
+
+    [Fact]
     public void Rejects_unknown_or_incomplete_arguments()
     {
         Assert.NotNull(StartupOptions.Parse(["--tool", "unknown"]).Error);
