@@ -295,6 +295,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool IsCustomProxy => SelectedProxyOption.Mode == ProxyMode.Custom;
 
+    public string ProxyDescription => AppInfo.IsPackaged
+        ? "网络代理设置；微软商店版由 Microsoft Store 更新。应用不会保存代理账号或密码。"
+        : "更新检查和下载使用的网络代理；应用不会保存代理账号或密码。";
+
     public ToolWorkspaceViewModel Workspace { get; }
 
     public bool HasUpdate => AvailableUpdate is not null;

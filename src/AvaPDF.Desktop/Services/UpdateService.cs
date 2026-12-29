@@ -45,6 +45,12 @@ public sealed class UpdateService : IUpdateService
 
     public async Task<UpdateInfo?> CheckForUpdateAsync(CancellationToken cancellationToken = default)
     {
+        // MSIX / Store builds are updated by Microsoft Store; never point them at GitHub releases.
+        if (AppInfo.IsPackaged)
+        {
+            return null;
+        }
+
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

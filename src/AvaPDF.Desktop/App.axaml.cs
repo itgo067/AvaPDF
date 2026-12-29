@@ -227,7 +227,10 @@ public sealed partial class App : Avalonia.Application
         // OCR 运行时体积很大（原生库 + 模型约 340 MB），作为可选组件在首次使用时下载。
         services.AddPaddleSharpPdfOcr(options =>
         {
-            options.DownloadUrl = $"{AppInfo.GitHubUrl}/releases/latest/download/{PdfOcrComponent.ArchiveFileName}";
+            if (!AppInfo.IsPackaged)
+            {
+                options.DownloadUrl = $"{AppInfo.GitHubUrl}/releases/latest/download/{PdfOcrComponent.ArchiveFileName}";
+            }
             // 安装包把组件放在 current\ocr 子目录里；有它就不走网络。
             options.BundledArchivePath = Path.Combine(
                 AppContext.BaseDirectory,

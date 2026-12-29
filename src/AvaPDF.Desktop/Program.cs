@@ -8,15 +8,19 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        var velopack = Velopack.VelopackApp.Build();
-        if (OperatingSystem.IsWindows())
+        // MSIX / Store installs are managed by Microsoft Store and never carry the Velopack shell hook.
+        if (!AppInfo.IsPackaged)
         {
-            velopack = velopack
-                .OnAfterInstallFastCallback(_ => Services.VelopackShellIntegration.Install())
-                .OnAfterUpdateFastCallback(_ => Services.VelopackShellIntegration.Install())
-                .OnBeforeUninstallFastCallback(_ => Services.VelopackShellIntegration.Uninstall());
+            var velopack = Velopack.VelopackApp.Build();
+            if (OperatingSystem.IsWindows())
+            {
+                velopack = velopack
+                    .OnAfterInstallFastCallback(_ => Services.VelopackShellIntegration.Install())
+                    .OnAfterUpdateFastCallback(_ => Services.VelopackShellIntegration.Install())
+                    .OnBeforeUninstallFastCallback(_ => Services.VelopackShellIntegration.Uninstall());
+            }
+            velopack.Run();
         }
-        velopack.Run();
 
         if (StartupOptions.IsSelfTestRequested(args))
         {

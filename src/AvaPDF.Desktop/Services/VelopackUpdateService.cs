@@ -35,6 +35,11 @@ public sealed class VelopackUpdateService : IVelopackUpdateService
     {
         get
         {
+            if (AppInfo.IsPackaged)
+            {
+                return false;
+            }
+
             try
             {
                 return _manager.Value.IsInstalled;
@@ -49,6 +54,11 @@ public sealed class VelopackUpdateService : IVelopackUpdateService
 
     public async Task ApplyUpdatesAndRestartAsync(Action<int>? progress = null, CancellationToken cancellationToken = default)
     {
+        if (AppInfo.IsPackaged)
+        {
+            throw new InvalidOperationException(NotInstalledMessage);
+        }
+
         UpdateManager manager;
         try
         {

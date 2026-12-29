@@ -54,6 +54,7 @@ public static class DesktopSelfTest
         log.Add($"AvaPDF 自检 · {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
         log.Add($"输出目录：{directory}");
         log.Add($".NET 运行时：{System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
+        log.Add($"版本：{AppInfo.Version}");
         log.Add(string.Empty);
 
         async Task CheckAsync(
